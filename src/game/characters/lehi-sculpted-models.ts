@@ -923,6 +923,7 @@ function makeSculpted(
   role?: SculptedCharacterRole,
   quality: SculptedCharacterQuality = "hero",
   faceProfile?: SculptedFaceProfile,
+  skipBodyMeshes = false,
 ): SculptedLehi {
   const traits = role ? SCULPTED_CAST_TRAITS[role] : undefined;
   // Lehi's accepted hero geometry is deliberately identical to the style slab.
@@ -1158,25 +1159,45 @@ function makeSculpted(
     materials.leather.color.setHex(0x161b23);
   }
   const hasOuterCoat = cast?.outfit !== "undertunic" && !modern;
-  add(
-    sculpt({
-      bounds: [
-        [-0.82, index === 2 && !hasOuterCoat ? 0.16 : 0.66, -0.5],
-        [0.82, 1.64, 0.5],
-      ],
-      resolution: resolution(index === 2 && !hasOuterCoat ? 64 : 48),
-      field: modern
-        ? (x, y, z) =>
-            Math.max(shirt(x, y, z), Math.abs(x) < 0.35 ? 0.86 - y : -1)
-        : index === 2 && !hasOuterCoat
-          ? longGarment
-          : shirt,
-      material: materials.robe,
-    }).geometry,
-    materials.robe,
-    "continuous-robe-and-sleeves",
-  );
-  if (index === 2 && hasOuterCoat) {
+  const stub = (material: T.Material, name: string) => {
+    const mesh = new T.Mesh(new T.BufferGeometry(), material);
+    mesh.name = name;
+    group.add(mesh);
+    return mesh;
+  };
+  if (skipBodyMeshes) {
+    stub(materials.robe, "continuous-robe-and-sleeves");
+    if (hasOuterCoat) {
+      stub(materials.robe, "visible-front-tunic");
+      stub(materials.mantle, "flowing-mantle");
+    }
+    stub(materials.robeShadow, "left-trouser");
+    stub(materials.robeShadow, "right-trouser");
+    stub(materials.skin, "left-hand");
+    stub(materials.skin, "right-hand");
+    stub(materials.leather, "left-sandal");
+    stub(materials.leather, "right-sandal");
+  }
+  if (!skipBodyMeshes)
+    add(
+      sculpt({
+        bounds: [
+          [-0.82, index === 2 && !hasOuterCoat ? 0.16 : 0.66, -0.5],
+          [0.82, 1.64, 0.5],
+        ],
+        resolution: resolution(index === 2 && !hasOuterCoat ? 64 : 48),
+        field: modern
+          ? (x, y, z) =>
+              Math.max(shirt(x, y, z), Math.abs(x) < 0.35 ? 0.86 - y : -1)
+          : index === 2 && !hasOuterCoat
+            ? longGarment
+            : shirt,
+        material: materials.robe,
+      }).geometry,
+      materials.robe,
+      "continuous-robe-and-sleeves",
+    );
+  if (!skipBodyMeshes && index === 2 && hasOuterCoat) {
     // The coat's opening reveals a narrow, actual front panel. The rest of the
     // old full-length white skirt was buried inside the coat and could escape
     // through its side during a turn. The upper edge must enter the torso,
@@ -1226,7 +1247,10 @@ function makeSculpted(
 
   // The adventure, animated, guardian and film silhouettes expose real legs.
   // Each trouser is a tapered sculpted volume under its shorter tunic.
-  if (index === 0 || index === 2 || index === 3 || index === 5) {
+  if (
+    !skipBodyMeshes &&
+    (index === 0 || index === 2 || index === 3 || index === 5)
+  ) {
     const trouserTop = modern
       ? 0.94
       : role === "moroni"
@@ -1479,54 +1503,61 @@ function makeSculpted(
     });
     return thicken(geometry, uCount, vCount);
   };
-  const cloakGeometry =
-    index === 2
-      ? quality !== "hero"
-        ? fittedCoat()
-        : sculpt({
-            bounds: [
-              [-0.87, 0.1, -0.55],
-              [0.87, 1.7, 0.55],
-            ],
-            resolution: resolution(80, true),
-            field: (x, y, z) => {
-              const base = longGarment(x, y, z, cast ? cast.hem - 0.05 : 0.19);
-              const thickness = 0.018;
-              const rearReach =
-                0.055 *
-                (1 - T.MathUtils.smoothstep(y, 0.35, 0.68)) *
-                T.MathUtils.smoothstep(-z, 0, 0.17);
-              let shell =
-                Math.abs(base - (0.027 + thickness + rearReach)) - thickness;
-              // Open front and shorter coat sleeves reveal a clean tunic and cuffs.
-              const openingWidth = T.MathUtils.lerp(
-                0.075,
-                0.245,
-                T.MathUtils.smoothstep(y, 0.65, 1.12),
-              );
-              const frontOpening = Math.max(
-                0.025 - z,
-                Math.abs(x) - openingWidth,
-              );
-              shell = Math.max(shell, -frontOpening);
-              if (Math.abs(x) > 0.45) shell = Math.max(shell, 1.015 - y);
-              return shell;
-            },
-            material: materials.mantle,
-          }).geometry
-      : surface(78, 35, cloakPoint);
-  if (cast?.outfit !== "undertunic" && !modern) {
-    const mantle = add(cloakGeometry, materials.mantle, "flowing-mantle");
-    if (role === "moroni") {
-      // Alma 46:12 describes a coat torn for the title. This removable cloth
-      // layer leaves the illustrative protective equipment intact beneath it.
-      const coat = new T.Group();
-      coat.name = "moroni-removable-coat";
-      coat.visible = false;
-      group.add(coat);
-      coat.add(mantle);
-    }
-  } else cloakGeometry.dispose();
+  if (!skipBodyMeshes) {
+    const cloakGeometry =
+      index === 2
+        ? quality !== "hero"
+          ? fittedCoat()
+          : sculpt({
+              bounds: [
+                [-0.87, 0.1, -0.55],
+                [0.87, 1.7, 0.55],
+              ],
+              resolution: resolution(80, true),
+              field: (x, y, z) => {
+                const base = longGarment(
+                  x,
+                  y,
+                  z,
+                  cast ? cast.hem - 0.05 : 0.19,
+                );
+                const thickness = 0.018;
+                const rearReach =
+                  0.055 *
+                  (1 - T.MathUtils.smoothstep(y, 0.35, 0.68)) *
+                  T.MathUtils.smoothstep(-z, 0, 0.17);
+                let shell =
+                  Math.abs(base - (0.027 + thickness + rearReach)) - thickness;
+                // Open front and shorter coat sleeves reveal a clean tunic and cuffs.
+                const openingWidth = T.MathUtils.lerp(
+                  0.075,
+                  0.245,
+                  T.MathUtils.smoothstep(y, 0.65, 1.12),
+                );
+                const frontOpening = Math.max(
+                  0.025 - z,
+                  Math.abs(x) - openingWidth,
+                );
+                shell = Math.max(shell, -frontOpening);
+                if (Math.abs(x) > 0.45) shell = Math.max(shell, 1.015 - y);
+                return shell;
+              },
+              material: materials.mantle,
+            }).geometry
+        : surface(78, 35, cloakPoint);
+    if (cast?.outfit !== "undertunic" && !modern) {
+      const mantle = add(cloakGeometry, materials.mantle, "flowing-mantle");
+      if (role === "moroni") {
+        // Alma 46:12 describes a coat torn for the title. This removable cloth
+        // layer leaves the illustrative protective equipment intact beneath it.
+        const coat = new T.Group();
+        coat.name = "moroni-removable-coat";
+        coat.visible = false;
+        group.add(coat);
+        coat.add(mantle);
+      }
+    } else cloakGeometry.dispose();
+  }
 
   const edgePoints: T.Vector3[] = [];
   for (let i = 0; i <= 32; i++) edgePoints.push(cloakPoint(0, i / 32));
@@ -1614,75 +1645,86 @@ function makeSculpted(
   }
 
   // Skin hands and arms are sculpted to pass continuously through the sleeves to the shoulders.
-  for (const side of [-1, 1]) {
-    const hand: DistanceField = (x, y, z) => {
-      const cx = side * (s.shoulder + 0.15);
-      let d = capsule(
-        x,
-        y,
-        z,
-        cx,
-        role === "moroni" ? 1.17 : 0.96,
-        0.046,
-        cx + side * 0.018,
-        0.785,
-        0.09,
-        0.079,
-      );
-      // Continuous arm connecting the shoulder through the sleeve to the hand
-      d = smoothUnion(
-        d,
-        capsule(
+  if (!skipBodyMeshes)
+    for (const side of [-1, 1]) {
+      const hand: DistanceField = (x, y, z) => {
+        const cx = side * (s.shoulder + 0.15);
+        let d = capsule(
           x,
           y,
           z,
-          side * (s.shoulder - 0.04),
-          1.28,
-          0.01,
           cx,
-          0.94,
+          role === "moroni" ? 1.17 : 0.96,
           0.046,
-          0.072,
-        ),
-        0.03,
+          cx + side * 0.018,
+          0.785,
+          0.09,
+          0.079,
+        );
+        // Continuous arm connecting the shoulder through the sleeve to the hand
+        d = smoothUnion(
+          d,
+          capsule(
+            x,
+            y,
+            z,
+            side * (s.shoulder - 0.04),
+            1.28,
+            0.01,
+            cx,
+            0.94,
+            0.046,
+            0.072,
+          ),
+          0.03,
+        );
+        d = smoothUnion(
+          d,
+          ellipsoid(
+            x,
+            y,
+            z,
+            cx + side * 0.025,
+            0.77,
+            0.105,
+            0.082,
+            0.11,
+            0.064,
+          ),
+          0.04,
+        );
+        d = smoothUnion(
+          d,
+          capsule(
+            x,
+            y,
+            z,
+            cx - side * 0.035,
+            0.83,
+            0.147,
+            cx - side * 0.07,
+            0.755,
+            0.158,
+            0.027,
+          ),
+          0.025,
+        );
+        return d;
+      };
+      add(
+        sculpt({
+          bounds: [
+            [side < 0 ? -0.83 : 0.22, 0.61, -0.15],
+            [side < 0 ? -0.22 : 0.83, 1.35, 0.26],
+          ],
+          resolution: resolution(30),
+          field: hand,
+          material: materials.skin,
+        }).geometry,
+        materials.skin,
+        side < 0 ? "left-hand" : "right-hand",
       );
-      d = smoothUnion(
-        d,
-        ellipsoid(x, y, z, cx + side * 0.025, 0.77, 0.105, 0.082, 0.11, 0.064),
-        0.04,
-      );
-      d = smoothUnion(
-        d,
-        capsule(
-          x,
-          y,
-          z,
-          cx - side * 0.035,
-          0.83,
-          0.147,
-          cx - side * 0.07,
-          0.755,
-          0.158,
-          0.027,
-        ),
-        0.025,
-      );
-      return d;
-    };
-    add(
-      sculpt({
-        bounds: [
-          [side < 0 ? -0.83 : 0.22, 0.61, -0.15],
-          [side < 0 ? -0.22 : 0.83, 1.35, 0.26],
-        ],
-        resolution: resolution(30),
-        field: hand,
-        material: materials.skin,
-      }).geometry,
-      materials.skin,
-      side < 0 ? "left-hand" : "right-hand",
-    );
-  }
+    }
 
   // Face, cheeks, brow ridge, nose, jaw, and neck share one continuous mesh.
   const headZ = 0.025 + s.lean;
@@ -1771,7 +1813,7 @@ function makeSculpted(
           ),
           0.035,
         );
-      if (faceProfile)
+      if (faceProfile && (faceProfile.cheekbone ?? 0.25) > 0.01)
         d = smoothUnion(
           d,
           ellipsoid(
@@ -2073,10 +2115,12 @@ function makeSculpted(
           length = 0.003 + topLength * T.MathUtils.smoothstep(ny, 0.1, 0.65);
         if (cut === "buzz") length = 0.0035 + topLength * 0.3 * top;
         if (cut === "side-part" || cut === "ivy") {
-          const part = Math.exp(-Math.pow((x / rx + 0.3) / 0.045, 2));
-          length = 0.003 + topLength * top * (0.72 + 0.28 * (x / rx));
-          length -= part * topLength * top * 0.75;
-          length += 0.001 * top * Math.sin(92 * (x + z * 0.4));
+          // Smooth, tailored side-part with natural swept crown volume (no harsh trench or noisy ripples)
+          const part = Math.exp(-Math.pow((x / rx + 0.34) / 0.09, 2));
+          const sweepSide = T.MathUtils.smoothstep(x / rx, -0.34, 0.35);
+          const crown = T.MathUtils.smoothstep(ny, 0.18, 0.78);
+          length = 0.006 + topLength * crown * (0.62 + 0.48 * sweepSide);
+          length -= part * topLength * crown * 0.38;
         }
         if (cut === "crop")
           length =
@@ -2504,82 +2548,84 @@ function makeSculpted(
     };
     if (role === "peace-builder") {
       accessory(
-        new T.BoxGeometry(0.13, 0.055, 0.065),
+        new T.BoxGeometry(0.11, 0.048, 0.055),
         materials.leather,
         "artisan-mallet-head",
-        0.17,
-        1.025,
-        0.39,
+        0.11,
+        0.985,
+        0.258,
       );
       accessory(
-        new T.CylinderGeometry(0.016, 0.016, 0.19, 6),
+        new T.CylinderGeometry(0.014, 0.014, 0.17, 6),
         materials.leather,
         "artisan-mallet-handle",
-        0.17,
-        0.92,
-        0.39,
+        0.11,
+        0.89,
+        0.258,
       );
     } else if (role === "jared") {
       const rope = accessory(
-        new T.TorusGeometry(0.072, 0.014, 5, 12),
+        new T.TorusGeometry(0.06, 0.013, 5, 12),
         materials.leather,
         "traveler-rope-coil",
-        0.17,
-        0.99,
-        0.39,
+        0.105,
+        0.94,
+        0.258,
       );
-      rope.rotation.y = 0.2;
-      accessory(
-        new T.TorusGeometry(0.051, 0.011, 5, 12),
+      rope.rotation.y = 0.25;
+      const innerRope = accessory(
+        new T.TorusGeometry(0.042, 0.01, 5, 12),
         materials.leather,
         "traveler-inner-coil",
-        0.17,
-        0.99,
-        0.395,
+        0.105,
+        0.94,
+        0.262,
       );
+      innerRope.rotation.y = 0.25;
     } else if (role === "jared-brother") {
       accessory(
-        new T.BoxGeometry(0.13, 0.15, 0.07),
+        new T.BoxGeometry(0.11, 0.13, 0.05),
         materials.leather,
         "builder-tool-pouch",
-        -0.16,
-        1,
-        0.37,
+        -0.105,
+        0.93,
+        0.254,
       );
       accessory(
-        new T.CylinderGeometry(0.018, 0.018, 0.16, 6),
+        new T.CylinderGeometry(0.015, 0.015, 0.14, 6),
         materials.mantleLining,
         "builder-measuring-rod",
-        -0.15,
-        1.11,
-        0.38,
+        -0.095,
+        1.02,
+        0.26,
       );
     } else {
-      const width = role === "ammaron" ? 0.19 : role === "ether" ? 0.12 : 0.16;
+      const width =
+        role === "ammaron" ? 0.155 : role === "ether" ? 0.105 : 0.135;
       accessory(
-        new T.BoxGeometry(width, 0.15, 0.065),
+        new T.BoxGeometry(width, 0.13, 0.048),
         materials.leather,
         "record-keeper-case",
-        0.13,
-        1.0,
-        0.38,
+        0.09,
+        0.93,
+        0.254,
       );
       accessory(
-        new T.BoxGeometry(width + 0.012, 0.035, 0.072),
+        new T.BoxGeometry(width + 0.01, 0.028, 0.054),
         materials.mantleLining,
         "record-case-flap",
-        0.13,
-        1.075,
-        0.384,
+        0.09,
+        0.995,
+        0.258,
       );
       if (role === "mormon" || role === "moroni-keeper")
         accessory(
-          new T.CylinderGeometry(0.008, 0.008, 0.18, 5),
+          new T.CylinderGeometry(0.008, 0.008, 0.16, 5),
           materials.mantleLining,
           "record-keeper-stylus",
-          0.25,
-          1.045,
-          0.385,
+          0.165,
+          0.975,
+          0.252,
         ).rotation.z = -0.15;
     }
   }
@@ -2688,18 +2734,19 @@ function makeSculpted(
         );
       });
     };
-    add(
-      quality === "crowd"
-        ? crowdFoot()
-        : sculpt({
-            bounds: footBounds,
-            resolution: footResolution,
-            field: foot,
-            material: materials.leather,
-          }).geometry,
-      materials.leather,
-      side < 0 ? "left-sandal" : "right-sandal",
-    );
+    if (!skipBodyMeshes)
+      add(
+        quality === "crowd"
+          ? crowdFoot()
+          : sculpt({
+              bounds: footBounds,
+              resolution: footResolution,
+              field: foot,
+              material: materials.leather,
+            }).geometry,
+        materials.leather,
+        side < 0 ? "left-sandal" : "right-sandal",
+      );
   }
 
   const fittedHeadwear = (shawl: boolean) => {
@@ -2903,29 +2950,31 @@ function makeSculpted(
         armorMaterial,
         "guard-breastplate",
       );
-      breastplate.scale.set(0.326, 0.275, 0.085);
-      breastplate.position.set(0, 1.23, 0.289);
+      // Sit snugly on the chest well below the chin (top ~1.34 vs chin ~1.49)
+      breastplate.scale.set(0.275, 0.21, 0.065);
+      breastplate.position.set(0, 1.13, 0.238);
       const emblem = add(
         new T.TorusGeometry(
-          0.065,
-          0.012,
+          0.056,
+          0.011,
           quality === "hero" ? 6 : 4,
           quality === "hero" ? 24 : quality === "npc" ? 16 : 8,
         ),
         materials.mantleLining,
         "guard-armor-emblem",
       );
-      emblem.position.set(0, 1.27, 0.379);
+      emblem.position.set(0, 1.14, 0.305);
     }
     if (patrolSoldier) {
       for (const side of [-1, 1]) {
         const cuff = new T.CylinderGeometry(
-          0.13,
-          0.1,
-          0.19,
-          quality === "hero" ? 12 : 8,
+          0.128,
+          0.104,
+          0.145,
+          quality === "hero" ? 14 : 8,
         );
-        cuff.translate(side * (s.shoulder + 0.15), 0.9, 0.065);
+        // Centered cleanly on the relaxed GLB forearm/wrist so zero sleeve pokes out the back
+        cuff.translate(side * 0.422, 0.945, 0.054);
         add(
           cuff,
           armorMaterial,
@@ -3011,20 +3060,6 @@ function makeSculpted(
       materials.mantleLining,
       "teancum-blue-sash",
     );
-    for (const side of [-1, 1]) {
-      const cuff = new T.CylinderGeometry(
-        0.13,
-        0.1,
-        0.19,
-        quality === "hero" ? 12 : 8,
-      );
-      cuff.translate(side * (s.shoulder + 0.15), 0.9, 0.065);
-      add(
-        cuff,
-        wrap,
-        side < 0 ? "teancum-left-bracer" : "teancum-right-bracer",
-      );
-    }
   }
 
   if (role === "moroni") {
@@ -3051,29 +3086,27 @@ function makeSculpted(
   if (modern) {
     const belt = group.getObjectByName("leather-belt");
     if (belt) belt.visible = false;
-    const waist = add(
-      new T.BoxGeometry(0.61, 0.16, 0.44),
-      materials.robeShadow,
-      "modern-waistband",
-    );
-    waist.position.set(0, 0.87, 0);
+    // Fitted elliptical waistband instead of a protruding rectangular box
+    const waistGeo = new T.CylinderGeometry(0.285, 0.282, 0.11, 20);
+    waistGeo.scale(1.0, 1.0, 0.84);
+    const waist = add(waistGeo, materials.robeShadow, "modern-waistband");
+    waist.position.set(0, 0.87, 0.01);
 
     const knot = add(
       new T.BoxGeometry(0.082, 0.052, 0.035),
       materials.leather,
       "modern-tie-knot",
     );
-    knot.position.set(0, 1.25, 0.33);
+    knot.position.set(0, 1.32, 0.31);
 
-    // Form-fitted tie geometry following the curved chest profile so the
-    // shirt never clips through the middle of the tie.
+    // Form-fitted tie geometry following the curved chest profile up to the collar
     const tieProfile = [
-      [1.23, 0.058, 0.334],
-      [1.15, 0.064, 0.352],
-      [1.05, 0.07, 0.358],
-      [0.95, 0.074, 0.345],
-      [0.88, 0.076, 0.32],
-      [0.84, 0.002, 0.312],
+      [1.3, 0.056, 0.312],
+      [1.22, 0.062, 0.342],
+      [1.12, 0.068, 0.356],
+      [1.02, 0.072, 0.352],
+      [0.94, 0.074, 0.33],
+      [0.9, 0.002, 0.318],
     ];
     const tiePositions: number[] = [];
     const tieIndices: number[] = [];
@@ -3113,9 +3146,10 @@ function makeSculpted(
   }
   group.updateMatrixWorld(true);
   const bounds = new T.Box3().setFromObject(group);
-  const scale = 2 / (bounds.max.y - bounds.min.y);
+  const minY = skipBodyMeshes ? 0 : bounds.min.y;
+  const scale = 2 / (bounds.max.y - minY);
   group.scale.setScalar(scale);
-  group.position.y = -bounds.min.y * scale;
+  group.position.y = -minY * scale;
   return {
     group,
     dispose: () => {
@@ -3138,6 +3172,7 @@ export function buildSculptedCharacter(
   options: {
     quality?: SculptedCharacterQuality;
     faceProfile?: SculptedFaceProfile;
+    skipBodyMeshes?: boolean;
   } = {},
 ): SculptedLehi {
   if (!Object.hasOwn(SCULPTED_CAST_TRAITS, role))
@@ -3172,7 +3207,38 @@ export function buildSculptedCharacter(
         : undefined) ??
       (role === "nephi" || role === "nephi-disguised"
         ? APPROVED_NEPHI_FACE
-        : undefined),
+        : role === "missionary"
+          ? {
+              faceHeight: 0.96,
+              faceDepth: 0.8,
+              faceWidth: 0.78,
+              jawWidth: 0.52,
+              jawSquareness: 1.04,
+              jawDrop: 0.45,
+              jawDepth: 0.58,
+              lowerFaceTaper: 0.7,
+              chinLength: 0.4,
+              cheekbone: 0,
+              noseWidth: 0.03,
+              noseProjection: 0.44,
+              noseBridge: 0.34,
+              eyeHeight: 0.13,
+              eyeWidth: 0.195,
+              eyeSpacing: 0.34,
+              eyeOpening: 0.165,
+              softUnderEyes: true,
+              browAngle: 0.03,
+              browLift: 0.024,
+              browThickness: 0.017,
+              mouthHeight: 0.34,
+              mouthWidth: 0.21,
+              smile: 0.036,
+              hairCut: "crew",
+              hairColor: 0x36261a,
+              hairLength: 0.038,
+            }
+          : undefined),
+    options.skipBodyMeshes ?? false,
   );
   result.group.name = `sculpted-${role}`;
   return result;

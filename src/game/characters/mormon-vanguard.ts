@@ -92,22 +92,22 @@ export function addMormonVanguard(
   };
 
   plate("mormon-leather-cuirass", [
-    [0.91, 0.255, 0.298],
-    [1.08, 0.3, 0.342],
-    [1.3, 0.38, 0.356],
-    [1.48, 0.31, 0.292],
+    [0.91, 0.245, 0.268],
+    [1.08, 0.278, 0.285],
+    [1.28, 0.315, 0.286],
+    [1.43, 0.255, 0.232],
   ]);
 
-  // Bronze belt at waistline
-  box("mormon-belt", [0, 0.935, 0.308], [0.52, 0.055, 0.038], bronze);
+  // Bronze belt at waistline hugging the GLB torso
+  box("mormon-belt", [0, 0.93, 0.262], [0.46, 0.052, 0.036], bronze);
 
   // Bronze collar trim rim
   const collarCurve = new T.CatmullRomCurve3([
-    new T.Vector3(-0.24, 1.47, 0.285),
-    new T.Vector3(-0.12, 1.46, 0.32),
-    new T.Vector3(0, 1.45, 0.33),
-    new T.Vector3(0.12, 1.46, 0.32),
-    new T.Vector3(0.24, 1.47, 0.285),
+    new T.Vector3(-0.2, 1.43, 0.215),
+    new T.Vector3(-0.1, 1.42, 0.24),
+    new T.Vector3(0, 1.415, 0.246),
+    new T.Vector3(0.1, 1.42, 0.24),
+    new T.Vector3(0.2, 1.43, 0.215),
   ]);
   const collarGeo = new T.TubeGeometry(
     collarCurve,
@@ -122,22 +122,22 @@ export function addMormonVanguard(
   // 2. BRONZE RIVETS / STUDS
   // --------------------------------------------------------------------------
   if (quality !== "crowd") {
-    const rivetGeo = new T.CylinderGeometry(0.012, 0.012, 0.015, 8);
+    const rivetGeo = new T.CylinderGeometry(0.011, 0.011, 0.014, 8);
     rivetGeo.rotateX(Math.PI / 2);
 
     const rivetCoords: [number, number, number][] = [
       // Left rim rivets
-      [-0.23, 1.04, 0.31],
-      [-0.27, 1.18, 0.335],
-      [-0.3, 1.32, 0.345],
+      [-0.2, 1.04, 0.258],
+      [-0.23, 1.18, 0.268],
+      [-0.25, 1.3, 0.266],
       // Right rim rivets
-      [0.23, 1.04, 0.31],
-      [0.26, 1.18, 0.335],
-      [0.3, 1.32, 0.345],
+      [0.2, 1.04, 0.258],
+      [0.23, 1.18, 0.268],
+      [0.25, 1.3, 0.266],
       // Center seam rivets
-      [0, 1.04, 0.345],
-      [0, 1.16, 0.358],
-      [0, 1.32, 0.36],
+      [0, 1.04, 0.282],
+      [0, 1.16, 0.289],
+      [0, 1.3, 0.286],
     ];
 
     rivetCoords.forEach(([x, y, z], i) => {
@@ -150,20 +150,18 @@ export function addMormonVanguard(
   // --------------------------------------------------------------------------
   // 3. PROMINENT DIAGONAL BALDRIC STRAP & BUCKLE
   // --------------------------------------------------------------------------
-  // Sits proudly across the chest from right shoulder (x = 0.22) to left hip (x = -0.34)
-  // NO scaling applied so vertices remain at true body height!
   const baldricCurve = new T.CatmullRomCurve3([
-    new T.Vector3(0.22, 1.48, 0.305),
-    new T.Vector3(0.13, 1.35, 0.36),
-    new T.Vector3(0.0, 1.2, 0.38),
-    new T.Vector3(-0.15, 1.06, 0.36),
-    new T.Vector3(-0.33, 0.94, 0.29),
+    new T.Vector3(0.19, 1.43, 0.228),
+    new T.Vector3(0.11, 1.32, 0.288),
+    new T.Vector3(0.0, 1.18, 0.298),
+    new T.Vector3(-0.13, 1.05, 0.288),
+    new T.Vector3(-0.27, 0.93, 0.24),
   ]);
 
   const baldricGeo = new T.TubeGeometry(
     baldricCurve,
     quality === "crowd" ? 6 : 20,
-    0.022,
+    0.019,
     quality === "crowd" ? 4 : 8,
     false,
   );
@@ -171,19 +169,19 @@ export function addMormonVanguard(
 
   // Ornate central bronze buckle / medallion at center of baldric
   const buckleGeo = new T.CylinderGeometry(
-    0.046,
-    0.046,
-    0.02,
+    0.042,
+    0.042,
+    0.018,
     quality === "crowd" ? 6 : 12,
   );
   buckleGeo.rotateX(Math.PI / 2);
-  buckleGeo.translate(0.0, 1.2, 0.392);
+  buckleGeo.translate(0.0, 1.18, 0.308);
   add(buckleGeo, gold, "mormon-baldric-buckle");
 
   // --------------------------------------------------------------------------
   // 4. SCULPTED ASYMMETRICAL LEFT-SHOULDER BATTLE PAULDRON
   // --------------------------------------------------------------------------
-  // Follows the shoulder slope into the upper arm on the left side (x < 0)
+  // Hugs the relaxed GLB left shoulder and attaches to armPivots[0] so it moves with the arm!
   const side = -1;
   const label = "left";
   const tierCount = quality === "crowd" ? 1 : 2;
@@ -194,14 +192,14 @@ export function addMormonVanguard(
     for (let edge = 0; edge < 2; edge++) {
       for (let j = 0; j <= seg; j++) {
         const a = -Math.PI / 2 + (j / seg) * Math.PI;
-        const along = tier * 0.065 + edge * 0.095;
-        const x = side * (0.31 + along);
-        const z = Math.sin(a) * (0.22 - tier * 0.015 - edge * 0.008);
+        const along = tier * 0.055 + edge * 0.085;
+        const x = side * (0.29 + along);
+        const z = 0.01 + Math.sin(a) * (0.155 - tier * 0.01 - edge * 0.006);
         const y =
-          1.49 -
-          along * 0.52 +
-          Math.cos(a) * 0.022 -
-          Math.abs(Math.sin(a)) * 0.045;
+          1.4 -
+          along * 0.62 +
+          Math.cos(a) * 0.018 -
+          Math.abs(Math.sin(a)) * 0.036;
         p.push(x, y, z);
       }
     }
@@ -230,7 +228,7 @@ export function addMormonVanguard(
           ),
         );
       }
-      const trim = add(
+      add(
         new T.TubeGeometry(new T.CatmullRomCurve3(pts), 8, 0.006, 3, false),
         gold,
         `mormon-${label}-pauldron-trim-${tier}`,
@@ -241,61 +239,63 @@ export function addMormonVanguard(
   // --------------------------------------------------------------------------
   // 5. SHEATHED COMMANDER BROADSWORD ON LEFT HIP
   // --------------------------------------------------------------------------
-  // Hangs neatly along the outside of the left hip (x = -0.38)
   box(
     "mormon-sheathed-sword",
-    [-0.38, 0.69, 0.03],
-    [0.065, 0.5, 0.052],
+    [-0.35, 0.69, 0.02],
+    [0.06, 0.48, 0.048],
     darkLeather,
   );
   if (quality !== "crowd") {
     box(
       "mormon-scabbard-chape",
-      [-0.38, 0.46, 0.03],
-      [0.069, 0.07, 0.056],
+      [-0.35, 0.46, 0.02],
+      [0.064, 0.068, 0.052],
       bronze,
     );
     box(
       "mormon-scabbard-locket",
-      [-0.38, 0.925, 0.03],
-      [0.072, 0.038, 0.058],
+      [-0.35, 0.92, 0.02],
+      [0.068, 0.036, 0.054],
       bronze,
     );
   }
-  box("mormon-sword-guard", [-0.38, 0.955, 0.03], [0.15, 0.028, 0.07], bronze);
+  box("mormon-sword-guard", [-0.35, 0.95, 0.02], [0.14, 0.026, 0.064], bronze);
   box(
     "mormon-sword-hilt",
-    [-0.38, 1.03, 0.03],
-    [0.036, 0.12, 0.038],
+    [-0.35, 1.02, 0.02],
+    [0.034, 0.115, 0.036],
     hardenedLeather,
   );
   if (quality !== "crowd") {
-    const pommel = new T.SphereGeometry(0.028, 8, 8);
-    pommel.translate(-0.38, 1.105, 0.03);
+    const pommel = new T.SphereGeometry(0.026, 8, 8);
+    pommel.translate(-0.35, 1.095, 0.02);
     add(pommel, bronze, "mormon-sword-pommel");
   }
 
   // --------------------------------------------------------------------------
-  // 7. FOREARM BRACERS (VAMBRACES)
+  // 7. FOREARM BRACERS (VAMBRACES) — cleanly clear of the relaxed GLB sleeve!
   // --------------------------------------------------------------------------
   for (const s of [-1, 1]) {
     const l = s < 0 ? "left" : "right";
     const cuff = new T.CylinderGeometry(
-      0.105,
-      0.085,
-      0.22,
-      quality === "hero" ? 12 : 6,
+      0.132,
+      0.106,
+      0.145,
+      quality === "hero" ? 14 : 8,
       1,
-      true,
+      false,
     );
-    cuff.translate(s * 0.48, 0.95, 0.045);
+    cuff.translate(s * 0.422, 0.945, 0.054);
     add(cuff, bronze, `mormon-${l}-bracer`);
 
     if (quality !== "crowd") {
-      for (const y of [0.85, 1.05]) {
-        const band = new T.CylinderGeometry(0.108, 0.108, 0.016, 12, 1, true);
-        band.translate(s * 0.48, y, 0.045);
-        add(band, gold, `mormon-${l}-bracer-trim-${y > 0.9 ? "top" : "bot"}`);
+      for (const [y, r] of [
+        [0.878, 0.11],
+        [1.012, 0.134],
+      ]) {
+        const band = new T.CylinderGeometry(r, r, 0.015, 14, 1, true);
+        band.translate(s * 0.422, y, 0.054);
+        add(band, gold, `mormon-${l}-bracer-trim-${y > 0.95 ? "top" : "bot"}`);
       }
     }
   }
