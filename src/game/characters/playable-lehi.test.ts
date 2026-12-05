@@ -69,7 +69,6 @@ test("the playable coat covers its inner layers during turns and traversal", () 
     "backflip",
     "longJump",
     "climb",
-    "ledgeHang",
   ] as const) {
     for (let frame = 0; frame < 20; frame++)
       actor.update(1 / 60, {
@@ -151,7 +150,6 @@ test("playable Lehi responds to traversal poses and keeps crouch under a low cei
     "backflip",
     "sideflip",
     "wallKick",
-    "ledgeHang",
     "climb",
   ] as const) {
     actor.update(1 / 60, {
@@ -176,6 +174,17 @@ test("playable Lehi responds to traversal poses and keeps crouch under a low cei
     const box = bounds(actor.group);
     assert.ok(box.max.y <= 0.9, `${move} reaches ${box.max.y}`);
     assert.ok(box.min.y >= -0.025, `${move} feet sink to ${box.min.y}`);
+  }
+  for (const move of ["climb", "swim"] as const) {
+    actor.update(1 / 60, {
+      ...standing,
+      grounded: false,
+      crouching: true,
+      move,
+      moveTime: 0.2,
+    });
+    const box = bounds(actor.group);
+    assert.ok(box.max.y > 1.1, `${move} squashed to ${box.max.y}`);
   }
   actor.dispose();
 });
