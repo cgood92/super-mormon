@@ -17,7 +17,10 @@ export function acquireCharacterModel(
   const key = `${role}:${quality}`;
   let template = templates.get(key);
   if (!template) {
-    template = buildSculptedCharacter(role, { quality });
+    template = buildSculptedCharacter(role, {
+      quality,
+      skipBodyMeshes: role !== "moroni" && role !== "missionary",
+    });
     templates.set(key, template);
     while (templates.size > MAX_TEMPLATES) {
       const oldest = templates.keys().next().value!;
