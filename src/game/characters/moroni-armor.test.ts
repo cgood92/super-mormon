@@ -159,7 +159,7 @@ for (const quality of ["hero", "npc", "crowd"] as const) {
       assert.notEqual(mesh.geometry.type, "SphereGeometry", name);
       assert.equal(
         (mesh.material as T.MeshStandardMaterial).color.getHex(),
-        0x9e692f,
+        0x8c5122,
       );
     }
     assert.ok(box("moroni-shield").getSize(new T.Vector3()).y > 0.9);
