@@ -4,6 +4,10 @@ const damp = (speed: number, dt: number) =>
   1 - Math.exp(-speed * Math.min(Math.max(dt, 0), 0.1));
 const angleDiff = (a: number, b: number) =>
   Math.atan2(Math.sin(a - b), Math.cos(a - b));
+/** Anatomical neck rotation limits (radians) relative to the torso. */
+export const MAX_NECK_YAW = 1.05;
+export const MAX_NECK_PITCH = 0.55;
+
 /** Existing motion solver, operating only on a lightweight transform skeleton. */
 export function createMotionDriver(role: CharacterRole): {
   group: T.Group;
@@ -261,7 +265,12 @@ export function createMotionDriver(role: CharacterRole): {
       body.rotation.y = 0;
       cloak.rotation.x =
         -0.08 - gaitBlend * 0.18 + Math.sin(phase * 1.3) * gaitBlend * 0.035;
-      head.rotation.y = Math.sin(idlePhase * 0.4) * 0.055 + turnDiff * 0.45;
+      const turnLead = T.MathUtils.clamp(turnDiff * 0.45, -0.55, 0.55);
+      head.rotation.y = T.MathUtils.clamp(
+        Math.sin(idlePhase * 0.4) * 0.055 + turnLead,
+        -MAX_NECK_YAW,
+        MAX_NECK_YAW,
+      );
       head.rotation.x = state.grounded
         ? armored
           ? 0.07
@@ -802,6 +811,40 @@ export function createMotionDriver(role: CharacterRole): {
         }
         head.rotation.y = -0.06;
         body.rotation.x = 0.025;
+      }
+      const gazeAllowed =
+        !state.aiming &&
+        (move === "idle" ||
+          move === "run" ||
+          move === "crouch" ||
+          move === "jump" ||
+          move === "doubleJump" ||
+          move === "poundLand");
+      if (gazeAllowed && state.lookYaw === undefined) {
+        if (state.gazeYawOffset !== undefined) {
+          head.rotation.y = T.MathUtils.clamp(
+            head.rotation.y +
+              T.MathUtils.clamp(
+                state.gazeYawOffset,
+                -MAX_NECK_YAW,
+                MAX_NECK_YAW,
+              ),
+            -MAX_NECK_YAW,
+            MAX_NECK_YAW,
+          );
+        }
+        if (state.gazePitchOffset !== undefined) {
+          head.rotation.x = T.MathUtils.clamp(
+            head.rotation.x -
+              T.MathUtils.clamp(
+                state.gazePitchOffset,
+                -MAX_NECK_PITCH,
+                MAX_NECK_PITCH,
+              ),
+            -MAX_NECK_PITCH,
+            MAX_NECK_PITCH,
+          );
+        }
       }
       // Sight checks and the visible head use the same world-space gaze.
       if (state.lookYaw !== undefined)
