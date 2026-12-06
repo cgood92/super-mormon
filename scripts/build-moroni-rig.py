@@ -638,16 +638,28 @@ def assign_weights(obj, arm_obj, mode: str, side: int = 0):
     mod.object = arm_obj
 
 
+def srgb_to_linear_rgba(hex_rgb: int) -> tuple[float, float, float, float]:
+    """Convert 0xRRGGBB sRGB hex to Blender/glTF linear RGBA."""
+    def ch(c: float) -> float:
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    r = ((hex_rgb >> 16) & 0xFF) / 255.0
+    g = ((hex_rgb >> 8) & 0xFF) / 255.0
+    b = (hex_rgb & 0xFF) / 255.0
+    return (ch(r), ch(g), ch(b), 1.0)
+
+
 def main():
     clear_scene()
 
-    mat_bronze = make_material("Bronze", (0.62, 0.43, 0.21, 1.0), roughness=0.40, metallic=0.68)
-    mat_gold = make_material("Gold", (0.82, 0.65, 0.28, 1.0), roughness=0.34, metallic=0.78)
+    # Richer burnished bronze & deeper crimson red (converted properly to linear RGB for glTF 2.0)
+    mat_bronze = make_material("Bronze", srgb_to_linear_rgba(0x8C5122), roughness=0.36, metallic=0.74)
+    mat_gold = make_material("Gold", srgb_to_linear_rgba(0xBF8B34), roughness=0.32, metallic=0.78)
     mat_cream = make_material("Cream", (0.91, 0.87, 0.78, 1.0), roughness=0.86)
     mat_underside = make_material("Underside", (0.45, 0.42, 0.36, 1.0), roughness=0.96)
     mat_leather = make_material("Leather", (0.31, 0.20, 0.13, 1.0), roughness=0.80)
     mat_skin = make_material("Skin", (0.74, 0.55, 0.41, 1.0), roughness=0.72)
-    mat_crimson = make_material("Crimson", (0.64, 0.12, 0.14, 1.0), roughness=0.84)
+    mat_crimson = make_material("Crimson", srgb_to_linear_rgba(0x6E1019), roughness=0.88)
 
     arm_obj = create_armature()
 

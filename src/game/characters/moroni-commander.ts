@@ -12,18 +12,18 @@ export function addMoroniCommander(
   quality: "hero" | "npc" | "crowd",
 ) {
   const bronze = new T.MeshPhysicalMaterial({
-    color: 0x9e692f,
-    metalness: 0.7,
-    roughness: 0.43,
+    color: 0x8c5122,
+    metalness: 0.74,
+    roughness: 0.36,
   });
   const gold = new T.MeshPhysicalMaterial({
-    color: 0xc4964d,
-    metalness: 0.65,
-    roughness: 0.45,
+    color: 0xbf8b34,
+    metalness: 0.78,
+    roughness: 0.32,
   });
   const red = new T.MeshPhysicalMaterial({
-    color: 0x831c2d,
-    roughness: 1,
+    color: 0x6e1019,
+    roughness: 0.88,
     side: T.DoubleSide,
   });
   const wood = new T.MeshPhysicalMaterial({ color: 0x453022, roughness: 0.9 });
