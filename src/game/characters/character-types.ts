@@ -88,6 +88,8 @@ export type CharacterState = {
   draw?: number;
   lookYaw?: number;
   lookPitch?: number;
+  gazeYawOffset?: number;
+  gazePitchOffset?: number;
   dancing?: boolean;
   danceTime?: number;
 };
