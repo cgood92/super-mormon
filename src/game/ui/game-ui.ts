@@ -41,6 +41,8 @@ export class GameUI {
   private promptText = "";
   private objectiveText = "";
   private toastUntil = 0;
+  private updateAvailable = false;
+  private onUpdateRefresh: (() => void) | null = null;
   time = 0;
 
   constructor(
@@ -72,6 +74,27 @@ export class GameUI {
       ".menu-confirm",
     ))
       renderControlText(confirm, "{jump}", device);
+    if (this.updateAvailable) this.updateBannerLabel();
+  }
+
+  showUpdateAvailable(onRefresh: () => void) {
+    this.updateAvailable = true;
+    this.onUpdateRefresh = onRefresh;
+    const banner = el<HTMLButtonElement>("update-banner");
+    this.updateBannerLabel();
+    banner.disabled = false;
+    banner.onclick = () => {
+      banner.disabled = true;
+      el("update-banner-label").textContent = "Refreshing…";
+      onRefresh();
+    };
+    banner.hidden = false;
+  }
+
+  private updateBannerLabel() {
+    const action = this.input.device === "touch" ? "tap" : "click";
+    el("update-banner-label").textContent =
+      `Update available — ${action} to refresh`;
   }
 
   message(text: string, duration = 3) {
@@ -169,7 +192,19 @@ export class GameUI {
       "Paused",
       "Move with {move}. Use {camera} to look around. Hold {jump} to leap higher.",
       [
-        { label: "Continue", run: () => {} },
+        ...(this.updateAvailable && this.onUpdateRefresh
+          ? [
+              {
+                label: "Update available — refresh",
+                run: () => this.onUpdateRefresh?.(),
+              },
+            ]
+          : []),
+        {
+          label: "Continue",
+          run: () => {},
+          secondary: this.updateAvailable,
+        },
         {
           label: "Moves & practice",
           run: () => this.showMoves(),
