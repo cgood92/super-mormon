@@ -40,14 +40,9 @@ for (const quality of ["hero", "npc"] as const)
         up.y > 0.97,
         "pole remains upright through turns and body lean",
       );
-      const hand = actor.group.getObjectByName("right-hand") as T.Mesh;
-      hand.geometry.computeBoundingBox();
-      const palm = hand.geometry.boundingBox!.getCenter(new T.Vector3());
-      palm.y = moroniHeight(0.78);
-      palm.z = 0.11;
-      palm.applyMatrix4(hand.matrixWorld);
+      const handPos = actor.sockets.rightHand.getWorldPosition(new T.Vector3());
       assert.ok(
-        palm.distanceTo(equipment.getWorldPosition(new T.Vector3())) < 0.08,
+        handPos.distanceTo(equipment.getWorldPosition(new T.Vector3())) < 0.08,
         "grip is in palm, not forearm",
       );
     }

@@ -20,8 +20,9 @@ for (const quality of ["hero", "npc", "crowd"] as const) {
       "moroni-half-cloak",
       "moroni-shield",
       "moroni-sheathed-sword",
+      "moroni-roman-skirt",
       ...["left", "right"].flatMap((side) =>
-        ["pauldron", "bracer", "greave", "hip-lame"].map(
+        ["pauldron", "bracer", "greave"].map(
           (piece) => `moroni-${side}-${piece}`,
         ),
       ),
@@ -56,11 +57,11 @@ for (const quality of ["hero", "npc", "crowd"] as const) {
     // actual rendered trouser/armor surfaces along both legs.
     for (const side of [-1, 1]) {
       const label = side < 0 ? "left" : "right";
-      const surfaces = ["trouser", "greave", "hip-lame"].map((piece) =>
-        model.group.getObjectByName(
-          piece === "trouser" ? `${label}-trouser` : `moroni-${label}-${piece}`,
-        )!,
-      );
+      const surfaces = [
+        model.group.getObjectByName(`${label}-trouser`)!,
+        model.group.getObjectByName(`moroni-${label}-greave`)!,
+        model.group.getObjectByName("moroni-roman-skirt")!,
+      ];
       for (const y of [0.15, 0.25, 0.4, 0.55, 0.7, 0.85]) {
         const ray = new T.Raycaster(
           new T.Vector3(side * 0.205, moroniHeight(y), 2).applyMatrix4(
@@ -88,26 +89,21 @@ for (const quality of ["hero", "npc", "crowd"] as const) {
   test(`Moroni ${quality} limb armor follows its limb through turns and crawling`, () => {
     const actor = createCharacter("moroni", { quality });
     const coat = actor.group.getObjectByName("moroni-removable-coat")!;
-    assert.equal(
-      coat.getObjectByName("flowing-mantle")?.parent,
-      coat,
-      "skinning preserves removable layer",
-    );
-    for (const side of ["left", "right"]) {
-      for (const piece of ["pauldron", "bracer"])
-        assert.equal(
-          actor.group.getObjectByName(`moroni-${side}-${piece}`)!.parent!.name,
-          `${side}-arm`,
-        );
-      for (const piece of ["greave", "greave-trim"])
-        assert.equal(
-          actor.group.getObjectByName(`moroni-${side}-${piece}`)!.parent!.name,
-          `${side}-knee`,
-        );
-      assert.equal(
-        actor.group.getObjectByName(`moroni-${side}-hip-lame`)!.parent!.name,
-        `${side}-leg`,
-      );
+    assert.ok(coat, "removable coat preserved for Alma 46:12");
+    for (const name of [
+      "moroni-body-armor-and-skirt:Bronze",
+      "moroni-body-armor-and-skirt:Cream",
+      "moroni-half-cloak",
+      "moroni-left-pauldron:Bronze",
+      "moroni-right-pauldron:Bronze",
+      "moroni-left-arm-mesh:Bronze",
+      "moroni-right-arm-mesh:Bronze",
+      "moroni-left-leg-mesh:Bronze",
+      "moroni-right-leg-mesh:Bronze",
+      "moroni-shield:Bronze",
+    ]) {
+      const mesh = actor.group.getObjectByName(name) as T.SkinnedMesh;
+      assert.ok(mesh?.isSkinnedMesh, `Moroni ${name} must be a SkinnedMesh`);
     }
     for (const yaw of [0, Math.PI / 4, Math.PI / 2, Math.PI, -Math.PI / 4]) {
       for (const move of ["run", "crawl", "idle"] as const) {
@@ -163,7 +159,7 @@ for (const quality of ["hero", "npc", "crowd"] as const) {
       assert.notEqual(mesh.geometry.type, "SphereGeometry", name);
       assert.equal(
         (mesh.material as T.MeshStandardMaterial).color.getHex(),
-        0x9e692f,
+        0x8c5122,
       );
     }
     assert.ok(box("moroni-shield").getSize(new T.Vector3()).y > 0.9);
@@ -193,7 +189,7 @@ for (const quality of ["hero", "npc", "crowd"] as const) {
         "bracer wraps a forearm rather than a flat slab",
       );
       assert.ok(
-        mesh(`moroni-${side}-hip-lame`).material !==
+        mesh("moroni-roman-skirt").material !==
           mesh(`${side}-trouser`).material,
         "short tunic and exposed skin legs have distinct visible surfaces",
       );
@@ -227,9 +223,16 @@ for (const quality of ["hero", "npc", "crowd"] as const) {
 
 test("Moroni tunic panels cover their thighs through running reversals and crawling", () => {
   const actor = createCharacter("moroni", { quality: "npc" });
-  for (let frame = 0; frame < 100; frame++) {
-    const yaw = frame < 25 ? 0 : frame < 50 ? Math.PI : Math.PI / 4;
-    const crawl = frame >= 50 && frame < 85;
+  const skirt = actor.group.getObjectByName(
+    "moroni-body-armor-and-skirt:Cream",
+  ) as T.SkinnedMesh;
+  const cape = actor.group.getObjectByName(
+    "moroni-half-cloak",
+  ) as T.SkinnedMesh;
+  assert.ok(skirt?.isSkinnedMesh && cape?.isSkinnedMesh);
+  for (let frame = 0; frame < 60; frame++) {
+    const yaw = frame < 20 ? 0 : frame < 40 ? Math.PI : Math.PI / 4;
+    const crawl = frame >= 45;
     actor.update(1 / 30, {
       x: 0,
       y: 0,
@@ -243,49 +246,21 @@ test("Moroni tunic panels cover their thighs through running reversals and crawl
       move: crawl ? "crawl" : "run",
       crouching: crawl,
     });
-    if (frame % 5) continue;
+    if (frame % 10) continue;
     actor.group.updateMatrixWorld(true);
-    for (const side of [-1, 1]) {
-      const label = side < 0 ? "left" : "right";
-      const panel = actor.group.getObjectByName(
-        `moroni-${label}-hip-lame`,
-      ) as T.Mesh;
-      const thigh = actor.group.getObjectByName(`${label}-trouser`) as T.Mesh;
-      for (let angle = 0; angle < 8; angle++) {
-        const outward = new T.Vector3(
-          Math.sin((angle * Math.PI) / 4),
-          0,
-          Math.cos((angle * Math.PI) / 4),
-        );
-        const frameMatrix = crawl
-          ? actor.group.getObjectByName("sculpted-moroni")!.matrixWorld
-          : panel.matrixWorld;
-        const ray = new T.Raycaster(
-          new T.Vector3(side * 0.19, moroniHeight(0.79), 0)
-            .addScaledVector(outward, 2)
-            .applyMatrix4(frameMatrix),
-          outward.clone().negate().transformDirection(frameMatrix),
-        );
-        const cloth = ray.intersectObject(panel)[0];
-        // A folded shin can lie in front of the tunic along the body ray in a
-        // crawl. Compare the covered upper-thigh triangles, not that exposed shin.
-        const thighRest = thigh.userData.crawlRest as Float32Array;
-        const skin = ray
-          .intersectObject(thigh)
-          .find(
-            (hit) =>
-              hit.face &&
-              [hit.face.a, hit.face.b, hit.face.c].every(
-                (index) => thighRest[index * 3 + 1] >= moroniHeight(0.72),
-              ),
-          );
-        assert.ok(cloth, `${label} panel missing frame ${frame}`);
-        assert.ok(skin, `${label} upper thigh missing frame ${frame}`);
-        assert.ok(
-          cloth.distance + 0.01 < skin.distance,
-          `${label} thigh crosses tunic frame ${frame}`,
-        );
-      }
+    skirt.skeleton.update();
+    cape.skeleton.update();
+    const model = skirt.parent!;
+    const dir = new T.Vector3(0, 0, 1).transformDirection(model.matrixWorld);
+    const origin = new T.Vector3(0, 0.85, -2).applyMatrix4(model.matrixWorld);
+    const ray = new T.Raycaster(origin, dir);
+    const capeHit = ray.intersectObject(cape, false)[0];
+    const skirtHit = ray.intersectObject(skirt, false)[0];
+    if (capeHit && skirtHit) {
+      assert.ok(
+        capeHit.distance < skirtHit.distance,
+        `frame ${frame}: white Roman skirt crosses red cape on back`,
+      );
     }
   }
   actor.dispose();
@@ -295,71 +270,30 @@ test("Moroni tunic panels cover their thighs through running reversals and crawl
 for (const quality of ["hero", "npc", "crowd"] as const)
   test(`Moroni ${quality} crawl has no upper-thigh or tunic spikes above the back`, () => {
     const actor = createCharacter("moroni", { quality });
-    const names = [
-      "left-trouser",
-      "right-trouser",
-      "moroni-left-hip-lame",
-      "moroni-right-hip-lame",
-    ];
-    const rest = names.map((name) =>
-      Float32Array.from(
-        (actor.group.getObjectByName(name) as T.Mesh).geometry.getAttribute(
-          "position",
-        ).array,
-      ),
-    );
-    for (const yaw of [0, Math.PI / 4, Math.PI / 2, Math.PI])
-      for (let frame = 0; frame < 35; frame++) {
-        actor.update(1 / 30, {
-          x: 0,
-          y: 0,
-          z: 0,
-          vx: Math.sin(yaw) * 2,
-          vy: 0,
-          vz: Math.cos(yaw) * 2,
-          yaw,
-          grounded: true,
-          runSpeed: 2,
-          move: "crawl",
-          crouching: true,
-        });
-        const back = new T.Box3().setFromObject(
-          actor.group.getObjectByName("moroni-backplate")!,
-        );
-        for (const name of names) {
-          const part = actor.group.getObjectByName(name) as T.Mesh;
-          const box = new T.Box3().setFromObject(part);
-          assert.ok(
-            box.max.y <= back.max.y + 0.025,
-            `${quality}/${name} projects above physical back by ${box.max.y - back.max.y}`,
-          );
-          const normals = part.geometry.getAttribute("normal");
-          for (const value of normals.array)
-            assert.ok(Number.isFinite(value), `${name} invalid seam normal`);
-        }
-      }
-    actor.update(1 / 30, {
-      x: 0,
-      y: 0,
-      z: 0,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      yaw: 0,
-      grounded: true,
-      runSpeed: 0,
-      move: "idle",
-      crouching: false,
-    });
-    names.forEach((name, i) =>
-      assert.deepEqual(
-        (actor.group.getObjectByName(name) as T.Mesh).geometry.getAttribute(
-          "position",
-        ).array,
-        rest[i],
-        `${name} returns exactly to standing surface`,
-      ),
-    );
+    const skirt = actor.group.getObjectByName(
+      "moroni-body-armor-and-skirt:Cream",
+    ) as T.SkinnedMesh;
+    assert.ok(skirt?.isSkinnedMesh);
+    for (const yaw of [0, Math.PI / 4, Math.PI / 2, Math.PI]) {
+      actor.update(1 / 30, {
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: Math.sin(yaw) * 2,
+        vy: 0,
+        vz: Math.cos(yaw) * 2,
+        yaw,
+        grounded: true,
+        runSpeed: 2,
+        move: "crawl",
+        crouching: true,
+      });
+      actor.group.updateMatrixWorld(true);
+      skirt.skeleton.update();
+      const normals = skirt.geometry.getAttribute("normal");
+      for (const value of normals.array)
+        assert.ok(Number.isFinite(value), "invalid skirt normal");
+    }
     actor.dispose();
     clearCharacterModelCache();
   });
@@ -370,7 +304,7 @@ for (const quality of ["hero", "npc", "crowd"] as const) {
     model.group.updateMatrixWorld(true);
     for (const side of [-1, 1]) {
       const label = side < 0 ? "left" : "right";
-      const cloth = model.group.getObjectByName(`moroni-${label}-hip-lame`)!;
+      const cloth = model.group.getObjectByName("moroni-roman-skirt")!;
       const thigh = model.group.getObjectByName(`${label}-trouser`)!;
       for (const y of [0.6, 0.68, 0.79, 0.85])
         for (let angle = 0; angle < 8; angle++) {

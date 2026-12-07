@@ -207,6 +207,52 @@ canvas {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+.update-banner {
+  position: absolute;
+  z-index: 25;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid #f6dca3b8;
+  background: #1b362ff0;
+  color: #fff9e9;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  box-shadow: 0 8px 24px #0b1c1866;
+  backdrop-filter: blur(10px);
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.update-banner:hover {
+  background: #24473df7;
+  border-color: #f6dca3;
+  transform: translateX(-50%) translateY(-1px);
+}
+.update-banner:active {
+  transform: translateX(-50%) translateY(0);
+}
+.update-banner:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+.update-banner-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: #f6dca3;
+  box-shadow: 0 0 10px #ffdb7a;
+}
 .desktop-controls {
   position: absolute;
   z-index: 3;
