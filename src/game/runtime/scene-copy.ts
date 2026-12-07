@@ -23,7 +23,7 @@ const ENTRY_MESSAGES: Partial<Record<WorldId, string>> = {
   palace: "Find Laban at the far end of the courtyard.",
   trade: "Your brothers will follow. Bring the treasures to Laban.",
   jacob: "Explore the settlement and meet Jacob’s neighbors.",
-  ammon: "Meet Lamoni, gather the flocks, and guard the waters of Sebus.",
+  ammon: "Gather the flocks and guard the waters of Sebus.",
   waters: "Many generations later: slip past Noah’s spies and find Alma.",
   promised: "Help the family settle, then follow the journey to a new home.",
   vineyard: "Explore the vineyard in Jacob’s retelling. Care for the trees.",
@@ -31,7 +31,7 @@ const ENTRY_MESSAGES: Partial<Record<WorldId, string>> = {
   tree: "Take your time. Follow the path toward the tree.",
   "broken-bow": "Hunt in the mountains and help feed the family.",
   bountiful: "Climb the mountain trail and pray. Then help build the ship.",
-  voyage: "Explore the ship and meet the family aboard.",
+  voyage: "Find Laman and Lemuel below deck. Use the stairs on the right.",
 };
 
 export function chapterLabel(id: WorldId): string {

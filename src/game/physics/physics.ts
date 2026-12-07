@@ -36,8 +36,8 @@ export type PlayerMove =
   | "groundPound"
   | "poundLand"
   | "wallKick"
-  | "ledgeHang"
   | "climb"
+  | "handstand"
   | "turnSkid"
   | "slideRollout"
   | "dive"
@@ -73,7 +73,6 @@ export type PlayerState = {
   comboTime: number;
   wallKickCooldown: number;
   climbCooldown: number;
-  ledge?: { x: number; z: number; top: number };
   climbId?: string;
   climbAway?: { x: number; z: number };
   airMoveLock: number;
@@ -226,42 +225,99 @@ function moveHorizontal(
     }
   }
   // Preserve sliding along the other axis by resolving each axis independently.
-  let safe = player[axis];
+  // Clamp to the nearest blocking edge so staggered/overlapping solids never
+  // push the player inside an earlier solid.
+  const dir = Math.sign(amount);
+  const start = player[axis];
+  const target = start + amount;
+  const bodyHeight = height(player);
+  let safe = target;
+  let blocked = false;
   for (const solid of solids) {
     const cross =
       axis === "x"
-        ? player.z + RADIUS > solid.z - solid.d / 2 &&
-          player.z - RADIUS < solid.z + solid.d / 2
-        : player.x + RADIUS > solid.x - solid.w / 2 &&
-          player.x - RADIUS < solid.x + solid.w / 2;
+        ? player.z + RADIUS > solid.z - solid.d / 2 + EPS &&
+          player.z - RADIUS < solid.z + solid.d / 2 - EPS
+        : player.x + RADIUS > solid.x - solid.w / 2 + EPS &&
+          player.x - RADIUS < solid.x + solid.w / 2 - EPS;
     if (
       !cross ||
       player.y >= solid.y + solid.h - EPS ||
-      player.y + height(player) <= solid.y + EPS
+      player.y + bodyHeight <= solid.y + EPS
     )
       continue;
-    const edge =
-      (axis === "x" ? solid.x : solid.z) +
-      (Math.sign(amount) * -(axis === "x" ? solid.w : solid.d)) / 2 -
-      Math.sign(amount) * RADIUS;
-    if (
-      Math.sign(amount) * (edge - safe) >= 0 &&
-      Math.sign(amount) *
-        (edge -
-          targetX * (axis === "x" ? 1 : 0) -
-          targetZ * (axis === "z" ? 1 : 0)) <=
-        0
-    )
-      safe = edge;
+    const center = axis === "x" ? solid.x : solid.z;
+    const half = (axis === "x" ? solid.w : solid.d) / 2;
+    const edge = center - dir * (half + RADIUS);
+    const farEdge = center + dir * (half + RADIUS);
+    if (dir * (start - edge) > EPS && dir * (farEdge - start) > EPS) {
+      // Already overlapping along this axis: block deeper entry, allow exit.
+      if (dir * (start - center) <= 0) {
+        if (dir * (start - safe) < 0) safe = start;
+        blocked = true;
+      }
+      continue;
+    }
+    if (dir * (edge - start) >= -EPS && dir * (edge - safe) <= 0) {
+      safe = dir * (edge - start) >= 0 ? edge : start;
+      blocked = true;
+    }
   }
   player[axis] = safe;
-  player[axis === "x" ? "vx" : "vz"] = 0;
+  if (blocked) player[axis === "x" ? "vx" : "vz"] = 0;
 }
 
 function setMove(player: PlayerState, move: PlayerMove): void {
   if (player.move !== move) {
     player.move = move;
     player.moveTime = 0;
+  }
+}
+
+function isClimbSolid(s: Solid, climb: Climbable): boolean {
+  return (
+    Math.abs(s.x - climb.x) <= 0.25 &&
+    Math.abs(s.z - climb.z) <= 0.25 &&
+    (s.w <= climb.radius * 2 + 0.35 || s.y >= climb.y + climb.height - 0.6)
+  );
+}
+
+/** Push a detaching climber just clear of the trunk/mast collider so they never snag inside it. */
+function clearClimbTrunk(
+  player: PlayerState,
+  climb: Climbable,
+  solids: Solid[],
+): void {
+  const ax = player.climbAway?.x ?? 0;
+  const az = player.climbAway?.z ?? 1;
+  let push = 0;
+  for (const s of solids) {
+    if (
+      Math.abs(s.x - climb.x) > 0.25 ||
+      Math.abs(s.z - climb.z) > 0.25 ||
+      s.w > climb.radius * 2 + 0.35 ||
+      s.d > climb.radius * 2 + 0.35 ||
+      !bodyOverlap(player.x, player.y, player.z, s, HEIGHT)
+    )
+      continue;
+    const tx =
+      Math.abs(ax) > EPS
+        ? (s.x + Math.sign(ax) * (s.w / 2 + RADIUS + EPS) - player.x) / ax
+        : Infinity;
+    const tz =
+      Math.abs(az) > EPS
+        ? (s.z + Math.sign(az) * (s.d / 2 + RADIUS + EPS) - player.z) / az
+        : Infinity;
+    const need = Math.min(tx >= 0 ? tx : Infinity, tz >= 0 ? tz : Infinity);
+    if (Number.isFinite(need)) push = Math.max(push, need);
+  }
+  if (push <= 0) return;
+  const candX = player.x + ax * push;
+  const candZ = player.z + az * push;
+  const obstacles = solids.filter((s) => !isClimbSolid(s, climb));
+  if (clearAt(candX, player.y, candZ, obstacles, CROUCH_HEIGHT)) {
+    player.x = candX;
+    player.z = candZ;
   }
 }
 
@@ -285,76 +341,21 @@ function nearbyWall(
         Math.min(player.z, solid.z + solid.d / 2),
       ) - player.z;
     const d = Math.hypot(dx, dz);
-    if (d > EPS && d < RADIUS + 0.22 && dx * towardX + dz * towardZ > 0.05)
-      return { x: -dx / d, z: -dz / d };
+    if (d > EPS && d < RADIUS + 0.25) {
+      const facingIntoWall =
+        Math.sin(player.yaw) * dx + Math.cos(player.yaw) * dz;
+      const velIntoWall = player.vx * dx + player.vz * dz;
+      const inputIntoWall = towardX * dx + towardZ * dz;
+      if (
+        d < RADIUS + 0.12 ||
+        inputIntoWall > 0.02 ||
+        velIntoWall > 0.02 ||
+        facingIntoWall > 0.05
+      ) {
+        return { x: -dx / d, z: -dz / d };
+      }
+    }
   }
-}
-
-function possibleLedge(
-  player: PlayerState,
-  solids: Solid[],
-  towardX: number,
-  towardZ: number,
-): PlayerState["ledge"] {
-  for (const solid of solids) {
-    const top = solid.y + solid.h;
-    if (top < player.y + STEP_HEIGHT + 0.05 || top > player.y + HEIGHT + 0.08)
-      continue;
-    const nearestX = Math.max(
-      solid.x - solid.w / 2,
-      Math.min(player.x, solid.x + solid.w / 2),
-    );
-    const nearestZ = Math.max(
-      solid.z - solid.d / 2,
-      Math.min(player.z, solid.z + solid.d / 2),
-    );
-    const dx = nearestX - player.x,
-      dz = nearestZ - player.z;
-    const d = Math.hypot(dx, dz);
-    if (d < EPS || d > RADIUS + 0.18 || dx * towardX + dz * towardZ <= 0.05)
-      continue;
-    const intoX = player.x + (dx / d) * (d + RADIUS + 0.08);
-    const intoZ = player.z + (dz / d) * (d + RADIUS + 0.08);
-    if (clearAt(intoX, top, intoZ, solids, HEIGHT))
-      return { x: intoX, z: intoZ, top };
-  }
-}
-
-function clearLedgePull(
-  player: PlayerState,
-  ledge: NonNullable<PlayerState["ledge"]>,
-  solids: Solid[],
-): boolean {
-  const rise = ledge.top - player.y;
-  const verticalSteps = Math.ceil(Math.abs(rise) / 0.05);
-  for (let i = 1; i <= verticalSteps; i++) {
-    if (
-      !clearAt(
-        player.x,
-        player.y + (rise * i) / verticalSteps,
-        player.z,
-        solids,
-        HEIGHT,
-      )
-    )
-      return false;
-  }
-  const dx = ledge.x - player.x;
-  const dz = ledge.z - player.z;
-  const horizontalSteps = Math.ceil(Math.hypot(dx, dz) / 0.05);
-  for (let i = 1; i <= horizontalSteps; i++) {
-    if (
-      !clearAt(
-        player.x + (dx * i) / horizontalSteps,
-        ledge.top,
-        player.z + (dz * i) / horizontalSteps,
-        solids,
-        HEIGHT,
-      )
-    )
-      return false;
-  }
-  return true;
 }
 
 export function stepPlayer(
@@ -418,8 +419,7 @@ export function stepPlayer(
     water &&
     !drySupport &&
     player.y < water.surfaceY + 0.8 &&
-    !player.climbId &&
-    !player.ledge
+    !player.climbId
   ) {
     player.crouching = false;
     player.grounded = false;
@@ -474,7 +474,6 @@ export function stepPlayer(
   if (
     crouchPressed &&
     !player.grounded &&
-    !player.ledge &&
     !player.climbId &&
     player.move !== "groundPound" &&
     player.move !== "poundLand"
@@ -489,7 +488,6 @@ export function stepPlayer(
   if (
     divePressed &&
     !player.grounded &&
-    !player.ledge &&
     !player.climbId &&
     player.move !== "groundPound" &&
     player.move !== "poundLand" &&
@@ -507,7 +505,6 @@ export function stepPlayer(
   if (
     divePressed &&
     player.grounded &&
-    !player.ledge &&
     !player.climbId &&
     player.move !== "bellySlide" &&
     player.move !== "slideKick"
@@ -541,48 +538,70 @@ export function stepPlayer(
     player.jumpBufferTime = Math.max(0, player.jumpBufferTime - subdt);
     player.coyoteTime = Math.max(0, player.coyoteTime - subdt);
 
-    if (player.ledge) {
-      player.vx = player.vy = player.vz = 0;
-      player.runSpeed = 0;
-      if (input.crouch) {
-        player.ledge = undefined;
-        player.climbCooldown = 0.25;
-        setMove(player, "jump");
-      } else if (
-        (input.jump || (input.y > 0.4 && player.moveTime >= 0.16)) &&
-        clearLedgePull(player, player.ledge, solids)
-      ) {
-        player.x = player.ledge.x;
-        player.z = player.ledge.z;
-        player.y = player.ledge.top;
-        player.ledge = undefined;
-        player.grounded = true;
-        player.crouching = false;
-        player.jumpBufferTime = 0;
-        setMove(player, "idle");
-      } else continue;
-    }
-
     if (player.climbId) {
       const climb = climbables.find((item) => item.id === player.climbId);
       if (!climb) {
         player.climbId = undefined;
-      } else if (input.crouch || input.jump) {
+      } else if (player.move === "handstand") {
+        player.vx = player.vy = player.vz = 0;
+        player.runSpeed = 0;
+        player.grounded = false;
+        // Horizontal input pirouettes / spins character in place on pole top
+        if (Math.abs(input.x) > 0.05) {
+          player.yaw += input.x * 3.6 * subdt;
+        }
+        if (input.crouch || input.y < -0.3) {
+          // Lower back down onto trunk
+          player.y = climb.y + climb.height - 0.7;
+          player.climbCooldown = 0.2;
+          setMove(player, "climb");
+          continue;
+        } else if (input.jump) {
+          // Handstand launch leap: super high vertical leap (vy = 62f flat ~ JUMP * 1.48)
+          player.climbId = undefined;
+          player.climbCooldown = 0.35;
+          player.crouching = false;
+          clearClimbTrunk(player, climb, solids);
+          player.vx = 0;
+          player.vz = 0;
+          player.vy = JUMP * 1.48;
+          player.airMoveLock = 0.25;
+          events.jumped = true;
+          setMove(player, "tripleJump");
+          player.jumpBufferTime = 0;
+        }
+        continue;
+      } else if (player.climbCooldown <= 0 && (input.crouch || input.jump)) {
         player.climbId = undefined;
         player.climbCooldown = 0.35;
+        player.crouching = false;
+        clearClimbTrunk(player, climb, solids);
         if (input.jump) {
-          player.vx = (player.climbAway?.x ?? 0) * 4.5;
-          player.vz = (player.climbAway?.z ?? 1) * 4.5;
-          player.vy = JUMP * 0.85;
+          // Mid-trunk kick-off: back-deflection impulse (v_away = 18f, v_y = 36f)
+          player.vx = (player.climbAway?.x ?? 0) * 5.5;
+          player.vz = (player.climbAway?.z ?? 1) * 5.5;
+          player.vy = JUMP * 0.98;
           player.airMoveLock = 0.18;
           events.jumped = true;
           setMove(player, "jump");
           player.jumpBufferTime = 0;
         } else {
+          // Drop / let-go straight down without outward impulse
+          player.vx = 0;
+          player.vz = 0;
           player.vy = -1;
           setMove(player, "jump");
         }
       } else {
+        const topOfPoleY = climb.y + climb.height - 0.6;
+        if (player.y >= topOfPoleY - 0.08 && input.y > 0.2) {
+          player.y = climb.y + climb.height;
+          player.crouching = false;
+          setMove(player, "handstand");
+          continue;
+        }
+        const obstacleSolids = solids.filter((s) => !isClimbSolid(s, climb));
+
         const targetY = Math.max(
           climb.y + 0.25,
           Math.min(
@@ -590,18 +609,41 @@ export function stepPlayer(
             player.y + input.y * 3.2 * subdt,
           ),
         );
-        const bodyHeight = clearAt(player.x, player.y, player.z, solids, HEIGHT)
+        const bodyHeight = clearAt(
+          player.x,
+          player.y,
+          player.z,
+          obstacleSolids,
+          HEIGHT,
+        )
           ? HEIGHT
           : CROUCH_HEIGHT;
-        player.crouching = bodyHeight === CROUCH_HEIGHT;
+        player.crouching = false;
         const startY = player.y;
         const steps = Math.ceil(Math.abs(targetY - startY) / 0.05);
         for (let step = 1; step <= steps; step++) {
           const candidate = startY + ((targetY - startY) * step) / steps;
-          if (!clearAt(player.x, candidate, player.z, solids, bodyHeight))
+          if (
+            !clearAt(player.x, candidate, player.z, obstacleSolids, bodyHeight)
+          )
             break;
           player.y = candidate;
         }
+
+        let angle = Math.atan2(player.x - climb.x, player.z - climb.z);
+        const tangentSpeed = -(
+          worldX * Math.cos(angle) -
+          worldZ * Math.sin(angle)
+        );
+        if (Math.abs(tangentSpeed) > 0.1) {
+          angle += tangentSpeed * 2.8 * subdt;
+        }
+        const attachDist = climb.radius + 0.16;
+        player.x = climb.x + Math.sin(angle) * attachDist;
+        player.z = climb.z + Math.cos(angle) * attachDist;
+        player.climbAway = { x: Math.sin(angle), z: Math.cos(angle) };
+        player.yaw = Math.atan2(-Math.sin(angle), -Math.cos(angle));
+
         player.vx = player.vy = player.vz = 0;
         player.runSpeed = 0;
         player.grounded = false;
@@ -611,7 +653,6 @@ export function stepPlayer(
 
     if (
       !player.grounded &&
-      !player.ledge &&
       !player.climbId &&
       player.move !== "groundPound" &&
       input.traversal !== false &&
@@ -631,7 +672,12 @@ export function stepPlayer(
           player.y < climb.y + climb.height - 0.5
         ) {
           player.climbId = climb.id;
-          player.climbAway = { x: -dx / d, z: -dz / d };
+          const angle = Math.atan2(-dx, -dz);
+          const attachDist = climb.radius + 0.16;
+          player.x = climb.x + Math.sin(angle) * attachDist;
+          player.z = climb.z + Math.cos(angle) * attachDist;
+          player.climbAway = { x: Math.sin(angle), z: Math.cos(angle) };
+          player.yaw = Math.atan2(dx, dz);
           player.vx = player.vy = player.vz = 0;
           player.runSpeed = 0;
           setMove(player, "climb");
@@ -912,26 +958,6 @@ export function stepPlayer(
         player.airMoveLock = 0.2;
         setMove(player, "wallKick");
         events.jumped = true;
-      }
-    }
-    if (
-      !player.grounded &&
-      player.vy < -0.4 &&
-      // Small stair/roof descents should land, not grab nearby furniture.
-      player.y - supportHeight(player, solids) > STEP_HEIGHT &&
-      !player.ledge &&
-      player.move !== "groundPound" &&
-      input.traversal !== false &&
-      length > 0.1 &&
-      player.climbCooldown <= 0
-    ) {
-      const ledge = possibleLedge(player, solids, worldX, worldZ);
-      if (ledge) {
-        player.ledge = ledge;
-        player.vx = player.vy = player.vz = 0;
-        player.runSpeed = 0;
-        setMove(player, "ledgeHang");
-        continue;
       }
     }
 

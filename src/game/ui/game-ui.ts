@@ -28,6 +28,9 @@ export class GameUI {
   paused = false;
   modalSince = 0;
   private pauseMenuOpen = false;
+  get isPauseMenuOpen(): boolean {
+    return this.pauseMenuOpen;
+  }
   controllerSetup: ReturnType<typeof createControllerSetup> | null = null;
   private waitForControllerRelease = false;
   private readonly offeredControllers = new Set<string>();
@@ -38,6 +41,8 @@ export class GameUI {
   private promptText = "";
   private objectiveText = "";
   private toastUntil = 0;
+  private updateAvailable = false;
+  private onUpdateRefresh: (() => void) | null = null;
   time = 0;
 
   constructor(
@@ -69,6 +74,27 @@ export class GameUI {
       ".menu-confirm",
     ))
       renderControlText(confirm, "{jump}", device);
+    if (this.updateAvailable) this.updateBannerLabel();
+  }
+
+  showUpdateAvailable(onRefresh: () => void) {
+    this.updateAvailable = true;
+    this.onUpdateRefresh = onRefresh;
+    const banner = el<HTMLButtonElement>("update-banner");
+    this.updateBannerLabel();
+    banner.disabled = false;
+    banner.onclick = () => {
+      banner.disabled = true;
+      el("update-banner-label").textContent = "Refreshing…";
+      onRefresh();
+    };
+    banner.hidden = false;
+  }
+
+  private updateBannerLabel() {
+    const action = this.input.device === "touch" ? "tap" : "click";
+    el("update-banner-label").textContent =
+      `Update available — ${action} to refresh`;
   }
 
   message(text: string, duration = 3) {
@@ -162,11 +188,23 @@ export class GameUI {
       return;
     }
     this.modal(
-      "TAKE YOUR TIME",
-      "A little pause.",
+      "SUPER MORMON",
+      "Paused",
       "Move with {move}. Use {camera} to look around. Hold {jump} to leap higher.",
       [
-        { label: "Keep exploring", run: () => {} },
+        ...(this.updateAvailable && this.onUpdateRefresh
+          ? [
+              {
+                label: "Update available — refresh",
+                run: () => this.onUpdateRefresh?.(),
+              },
+            ]
+          : []),
+        {
+          label: "Continue",
+          run: () => {},
+          secondary: this.updateAvailable,
+        },
         {
           label: "Moves & practice",
           run: () => this.showMoves(),
@@ -315,7 +353,7 @@ export class GameUI {
       [
         "CLIMB & EXPLORE",
         "Find another route.",
-        "Jump toward a ledge to catch it. Move toward it or press {jump} to pull up; {crouch} drops. Jump toward a tree or pole, then use {up} / {down} to climb. Press {jump} to jump away or {crouch} to let go.",
+        "Jump toward a tree or pole, then use {up} / {down} to climb. Press {jump} to jump away or {crouch} to let go.",
       ],
       [
         "CARRY & DISCOVER",
@@ -334,16 +372,22 @@ export class GameUI {
   }
 
   async requestFullScreen() {
-    this.callbacks.setFullscreenPreference?.(true);
     try {
       if (!document.fullscreenElement) await this.app.requestFullscreen();
+    } catch {
+      /* Browser chrome remains under device control. */
+    }
+    this.callbacks.setFullscreenPreference?.(
+      document.fullscreenElement !== null,
+    );
+    try {
       await (
         window.screen.orientation as ScreenOrientation & {
           lock?: (s: string) => Promise<void>;
         }
       ).lock?.("landscape");
     } catch {
-      /* Browser chrome/orientation remains under device control. */
+      /* Orientation remains under device control. */
     }
   }
   setPrompt(text: string) {

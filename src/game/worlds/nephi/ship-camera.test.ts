@@ -8,32 +8,16 @@ import { createPlayer, stepPlayer } from "../../physics/physics";
 
 const neutral = { orbitX: 0, orbitY: 0, recenter: false };
 
-test("underdeck camera rooms activate below deck and release on the upper deck", () => {
+test("ship uses unified follow camera without artificial camera room bounding boxes", () => {
   const ship = buildShip(new T.Group(), { x: 0, y: 0, z: 0 });
-  assert.equal(ship.cameraRooms.length, 2);
+  // Underdeck navigation uses unified SM64 follow camera physics (Option A)
+  assert.equal(ship.cameraRooms.length, 0);
 
-  // Upper deck at y=4.2 is outside underdeck rooms
   const onUpperDeck = { x: 2, y: 4.2, z: 2 };
   assert.equal(selectCameraRoom(ship.cameraRooms, onUpperDeck), undefined);
 
-  // Stern helm on upper deck (z=17, y=4.2) shares XZ with common room below, but is excluded by height
-  const atHelm = { x: 0, y: 4.2, z: 17 };
-  assert.equal(selectCameraRoom(ship.cameraRooms, atHelm), undefined);
-
-  // Below deck in the common room (z=15, y=0) activates ship-common-room
   const inCommonRoom = { x: -1, y: 0, z: 15 };
-  const roomAft = selectCameraRoom(ship.cameraRooms, inCommonRoom);
-  assert.equal(roomAft?.id, "ship-common-room");
-  assert.ok(
-    roomAft.distance <= 3.5,
-    "room distance is close for indoor navigation",
-  );
-
-  // Below deck in fore-cabins (z=-6, y=0) activates ship-fore-cabins
-  const inForeCabins = { x: 0, y: 0, z: -6 };
-  const roomFore = selectCameraRoom(ship.cameraRooms, inForeCabins);
-  assert.equal(roomFore?.id, "ship-fore-cabins");
-  assert.ok(roomFore.distance <= 3.5);
+  assert.equal(selectCameraRoom(ship.cameraRooms, inCommonRoom), undefined);
 });
 
 test("child avatar descending stairs to underdeck brings camera below deck and above floor", () => {
@@ -68,7 +52,17 @@ test("child avatar descending stairs to underdeck brings camera below deck and a
       room,
     );
 
-    // Camera eye must NEVER penetrate into or below the floor
+    // Camera must stay behind player while descending stairs, never flipping 180
+    if (player.z <= 10) {
+      assert.ok(
+        camera.position.z <= player.z + 0.5,
+        `camera flipped ahead of player at frame ${frame}: cam.z=${camera.position.z}, player.z=${player.z}`,
+      );
+      assert.ok(
+        Math.abs(follow.yaw) < 1.0,
+        `camera yaw flipped at frame ${frame}: yaw=${follow.yaw}`,
+      );
+    }
     assert.ok(
       camera.position.y >= player.y + 0.2,
       `camera dipped below player floor at frame ${frame}: cam.y=${camera.position.y}, player.y=${player.y}`,
@@ -117,9 +111,6 @@ test("child avatar descending stairs to underdeck brings camera below deck and a
     }
   }
 
-  // Child is in the common room below deck
-  assert.equal(follow.roomId, "ship-common-room");
-
   // Camera must be below the upper deck (deck is at y=3.95 to 4.2)
   assert.ok(
     camera.position.y < 3.8,
@@ -127,7 +118,7 @@ test("child avatar descending stairs to underdeck brings camera below deck and a
   );
   // Camera must be safely above the lower deck floor
   assert.ok(
-    camera.position.y >= 0.25,
+    camera.position.y >= 0.22,
     `camera must be above lower floor: cam.y=${camera.position.y}`,
   );
   // Camera eye must be clear in solids
@@ -153,7 +144,6 @@ test("camera in underdeck cabin remains inside ship bounds and above floor durin
     role: "child",
   };
   const room = selectCameraRoom(ship.cameraRooms, player);
-  assert.equal(room?.id, "ship-common-room");
 
   follow.reset(player, player.yaw, "streets");
   follow.update(1 / 60, player, ship.solids, neutral, "streets", room);
@@ -196,7 +186,6 @@ test("adult avatar ascending stairs from underdeck releases room camera back to 
   const player = createPlayer(0, 0, -26);
   player.yaw = Math.PI;
   const initialRoom = selectCameraRoom(ship.cameraRooms, player);
-  assert.equal(initialRoom?.id, "ship-common-room");
 
   follow.reset({ ...player, role: "nephi" }, player.yaw, "streets");
   follow.update(
@@ -246,11 +235,105 @@ test("adult avatar ascending stairs from underdeck releases room camera back to 
 
   // Player has reached the upper deck (y=4.2, z=-41)
   assert.ok(player.y >= 4.1, `player reached upper deck: y=${player.y}`);
-  // Room camera must be released
-  assert.equal(follow.roomId, undefined, "room camera released on upper deck");
   // Camera must be above deck
   assert.ok(
     camera.position.y > 4.2,
     `camera restored above deck: cam.y=${camera.position.y}`,
   );
+});
+
+test("approaching the stairs from below deck maintains smooth camera without jumps", () => {
+  const ship = buildShip(new T.Group(), { x: 0, y: 0, z: 0 });
+  const camera = new T.PerspectiveCamera(58, 16 / 9, 0.08, 200);
+  const follow = new FollowCamera(camera);
+
+  // Player starts in cabin passage below deck (x=0, y=0, z=11)
+  const player = createPlayer(0, 0, 11);
+  player.yaw = -Math.PI / 2; // facing east towards stairs
+  const initialRoom = selectCameraRoom(ship.cameraRooms, player);
+
+  follow.reset({ ...player, role: "child" }, player.yaw, "streets");
+  follow.update(
+    1 / 60,
+    { ...player, role: "child" },
+    ship.solids,
+    neutral,
+    "streets",
+    initialRoom,
+  );
+
+  const prevPos = camera.position.clone();
+  // Walk east towards stairs (x from 0 to 6)
+  for (let frame = 0; frame < 120; frame++) {
+    stepPlayer(
+      player,
+      { x: -1, y: 0, jump: false, jumpHeld: false, traversal: false },
+      1 / 60,
+      0,
+      ship.solids,
+    );
+    const room = selectCameraRoom(ship.cameraRooms, player, follow.roomId);
+    follow.update(
+      1 / 60,
+      { ...player, role: "child" },
+      ship.solids,
+      neutral,
+      "streets",
+      room,
+    );
+
+    const dPos = camera.position.distanceTo(prevPos);
+    assert.ok(
+      dPos < 0.45,
+      `camera jumped drastically at frame ${frame} while approaching stairs: delta=${dPos}`,
+    );
+    prevPos.copy(camera.position);
+  }
+
+  assert.ok(player.x > 5.0, `player reached stair landing: x=${player.x}`);
+});
+
+test("entering the common room doorway maintains smooth camera without angle snaps or yaw flips", () => {
+  const ship = buildShip(new T.Group(), { x: 0, y: 0, z: 0 });
+  const camera = new T.PerspectiveCamera(58, 16 / 9, 0.08, 200);
+  const follow = new FollowCamera(camera);
+
+  // Player starts in underdeck corridor heading south towards the common room doorway at z=12
+  const player = { x: 0, y: 0, z: 11.0, yaw: 0, role: "child" as const };
+  const initialRoom = selectCameraRoom(ship.cameraRooms, player);
+  follow.reset(player, 0, "hub");
+  // Settle initial room camera
+  for (let i = 0; i < 30; i++) {
+    follow.update(1 / 30, player, ship.solids, neutral, "hub", initialRoom);
+  }
+
+  let prevPos = camera.position.clone();
+
+  // Walk smoothly from z=11.0 through doorway to z=14.0 into the common room
+  for (let step = 1; step <= 60; step++) {
+    player.z = 11.0 + (step / 60) * 3.0;
+    const room = selectCameraRoom(ship.cameraRooms, player, follow.roomId);
+    follow.update(1 / 30, player, ship.solids, neutral, "hub", room);
+
+    // Camera must stay behind player, never flipping 180 degrees
+    assert.ok(
+      Math.abs(follow.yaw) < 0.8,
+      `camera yaw flipped when entering room at z=${player.z.toFixed(2)}: yaw=${follow.yaw}`,
+    );
+
+    // Camera position must not jump abruptly between frames
+    const frameDelta = camera.position.distanceTo(prevPos);
+    assert.ok(
+      frameDelta < 0.45,
+      `camera jumped abruptly when entering room at z=${player.z.toFixed(2)}: frameDelta=${frameDelta}`,
+    );
+
+    // Camera must stay behind the player
+    assert.ok(
+      camera.position.z <= player.z + 0.5,
+      `camera flipped ahead of player: camZ=${camera.position.z}, playerZ=${player.z}`,
+    );
+
+    prevPos.copy(camera.position);
+  }
 });

@@ -57,43 +57,78 @@ export function createLehiOpening(
     "Help Lehi get home safely. Avoid the angry people and find the blue door!",
   ];
 
-  const skipToNextBeat = () => {
-    if (disposed || elapsed >= 15) return;
+  let lastAction = false;
+  let finished = false;
+
+  const onPointerDown = () => {
+    advance();
+  };
+
+  const removePointerListener = () => {
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pointerdown", onPointerDown);
+    }
+  };
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("pointerdown", onPointerDown);
+  }
+
+  // Advance to the next beat on button press or screen click
+  const advance = () => {
+    if (disposed || finished) return;
     if (elapsed < 5) elapsed = 5;
     else if (elapsed < 9) elapsed = 9;
     else elapsed = 15;
   };
 
-  const onPointerDown = () => {
-    skipToNextBeat();
+  // Conclude the opening cinematic and transfer control to the player
+  const finish = (player: { yaw: number }) => {
+    if (finished) return;
+    finished = true;
+    elapsed = 15;
+    camera = undefined;
+    player.yaw = -Math.PI / 2;
+    hooks.toast(objectives[3]);
+    removePointerListener();
   };
-  if (typeof window !== "undefined") {
-    window.addEventListener("pointerdown", onPointerDown);
-  }
-  let lastAction = false;
+
   return {
-    movementLocked: () => !disposed && elapsed < 15,
-    camera: () => camera,
+    movementLocked: () => !disposed && !finished,
+    camera: () => (!disposed && !finished ? camera : undefined),
     snapshot: () => ({
-      phase: elapsed < 15 ? "intro" : "escape",
-      movieBeat: elapsed < 15 ? names[beat()] : undefined,
+      phase: finished ? "escape" : "intro",
+      movieBeat: finished ? undefined : names[beat()],
       elapsed,
     }),
     update(dt, player, input) {
-      if (disposed || elapsed >= 15)
+      if (disposed) return { objective: objectives[3], prompt: "" };
+
+      // Once finished, gameplay is active: never override player controls or yaw
+      if (finished) {
         return { objective: objectives[3], prompt: "" };
+      }
+
+      // Check jump button press to advance beat
       const actionPressed = !!input?.jump;
       if (actionPressed && !lastAction) {
-        skipToNextBeat();
+        advance();
       }
       lastAction = actionPressed;
+
+      // If user skipped to the end, complete opening now
       if (elapsed >= 15) {
-        camera = undefined;
-        hooks.toast(objectives[3]);
+        finish(player);
         return { objective: objectives[3], prompt: "" };
       }
+
       dt = Math.max(0, Math.min(dt, 0.1));
       elapsed = Math.min(15, elapsed + dt);
+      if (elapsed >= 15) {
+        finish(player);
+        return { objective: objectives[3], prompt: "" };
+      }
+
       const current = beat();
       player.yaw = current === 3 ? -Math.PI / 2 : 0;
       for (const [i, { rig, state }] of listeners.entries()) {
@@ -134,7 +169,7 @@ export function createLehiOpening(
             current === 2
               ? new T.Vector3(-1.6, 2.4, 5.8)
               : current === 1
-                ? new T.Vector3(-2.5, 2.5, -5)
+                ? new T.Vector3(-1.4, 2.2, -5.6)
                 : new T.Vector3(4, 2.8, 6),
           );
         probe.lookAt(anchor.position);
@@ -145,16 +180,20 @@ export function createLehiOpening(
             cutaway: true,
             actors: [{ group: anchor }],
             wide:
-              current === 1 ? 9 : current === 2 ? 4 : current === 3 ? 5 : 4.5,
+              current === 1
+                ? aspect < 1
+                  ? 10.2
+                  : 8.5
+                : current === 2
+                  ? 4
+                  : current === 3
+                    ? 5
+                    : 4.5,
           },
           solids,
           obstacles,
         );
         camera = { position: plan.wide, focus: plan.focus, cut: true };
-      }
-      if (elapsed >= 15) {
-        camera = undefined;
-        hooks.toast(objectives[3]);
       }
       return {
         objective: objectives[current],
@@ -164,9 +203,7 @@ export function createLehiOpening(
     },
     dispose() {
       disposed = true;
-      if (typeof window !== "undefined") {
-        window.removeEventListener("pointerdown", onPointerDown);
-      }
+      removePointerListener();
       camera = undefined;
       listeners.forEach(({ rig }) => rig.dispose());
       root.remove(doorway, confrontation);

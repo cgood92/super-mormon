@@ -56,8 +56,8 @@ export type CharacterMove =
   | "groundPound"
   | "poundLand"
   | "wallKick"
-  | "ledgeHang"
   | "climb"
+  | "handstand"
   | "turnSkid"
   | "slideRollout"
   | "dive"
@@ -80,12 +80,16 @@ export type CharacterState = {
   carrying?: boolean;
   holdingBanner?: boolean;
   holdingBow?: boolean;
+  holdingSword?: boolean;
+  swordSlash?: number;
   wave?: boolean;
   pointing?: boolean;
   aiming?: boolean;
   draw?: number;
   lookYaw?: number;
   lookPitch?: number;
+  gazeYawOffset?: number;
+  gazePitchOffset?: number;
   dancing?: boolean;
   danceTime?: number;
 };

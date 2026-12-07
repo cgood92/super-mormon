@@ -126,9 +126,9 @@ export function buildShip(parent: T.Group, origin: Point): ShipBuild {
       w = halfWidth(z);
     for (const [x, y] of [
       [-w, 4.15],
-      [-w * 0.88, -0.1],
-      [0, -0.55],
-      [w * 0.88, -0.1],
+      [-w * 0.88, -0.6],
+      [0, -2.2],
+      [w * 0.88, -0.6],
       [w, 4.15],
     ])
       vertices.push(x, y, z);
@@ -193,13 +193,14 @@ export function buildShip(parent: T.Group, origin: Point): ShipBuild {
   // Upper deck leaves a full-height stair opening and a clear lower run-out.
   // The opening continues past the final tread so a running descent cannot grab
   // the overhead deck before the player has settled on the cabin floor.
+  // Long timber planks run across the beam, matching the lower deck construction.
   for (let z = -21; z <= 21; z++) {
     const w = halfWidth(z) - 0.18;
     if (z >= -1 && z <= 12) {
-      addBox((-w + 4.5) / 2, 3.95, z, w + 4.5, 0.25, 1, paleWood, true);
+      addBox((-w + 4.5) / 2, 3.95, z, w + 4.5, 0.25, 0.94, paleWood, true);
       if (w > 7.5)
-        addBox((w + 7.5) / 2, 3.95, z, w - 7.5, 0.25, 1, paleWood, true);
-    } else addBox(0, 3.95, z, w * 2, 0.25, 1, paleWood, true);
+        addBox((w + 7.5) / 2, 3.95, z, w - 7.5, 0.25, 0.94, paleWood, true);
+    } else addBox(0, 3.95, z, w * 2, 0.25, 0.94, paleWood, true);
   }
   // Fourteen 30cm risers work with the shared physics step height.
   for (let i = 0; i < 14; i++)
@@ -212,11 +213,24 @@ export function buildShip(parent: T.Group, origin: Point): ShipBuild {
   addBox(-7.8, 0, 15.4, 0.2, 3.5, 6.6, timber, true);
   addBox(4.1, 0, 15.4, 0.2, 3.5, 6.6, timber, true);
   addBox(-1.85, 0, 18.7, 12.1, 3.5, 0.2, timber, true);
-  // Benches and sleeping platforms leave the middle of the common room wide open.
-  for (const x of [-6.5, 2.5])
-    for (const z of [14.5, 17]) addBox(x, 0, z, 2, 0.48, 1.4, darkWood, true);
-  for (const z of [-12, -8, -4])
-    addBox(-6.6, 0, z, 1.2, 0.5, 2.6, darkWood, true);
+  // Crafted timber beds with pale mattresses, pillows, and folded blankets in the common room.
+  for (const x of [-4.2, 2.4]) {
+    for (const z of [14.4, 17.0]) {
+      // Solid timber bed frame
+      addBox(x, 0, z, 1.45, 0.38, 2.3, darkWood, true);
+      // Pale mattress exposed at head of bed (meets lower blanket edge-to-edge without overlap)
+      addBox(x, 0.38, z + 0.76, 1.3, 0.12, 0.62, paleWood, true);
+      // Raised pillow at head of bed (rests on pale mattress, same material)
+      addBox(x, 0.5, z + 0.8, 1.1, 0.1, 0.44, paleWood, false);
+      // Folded blanket across lower bed (rests directly on darkWood frame; no hidden paleWood underneath)
+      addBox(x, 0.38, z - 0.31, 1.32, 0.15, 1.52, darkWood, true);
+    }
+  }
+  for (const z of [-12, -8, -4]) {
+    addBox(-6.6, 0, z, 1.2, 0.38, 2.6, darkWood, true);
+    addBox(-6.6, 0.38, z + 0.85, 1.1, 0.12, 0.7, paleWood, true);
+    addBox(-6.6, 0.38, z - 0.35, 1.12, 0.15, 1.7, darkWood, true);
+  }
   // Connected fore-cabins share a clear two-metre central passage. Doorways
   // face that passage, so each room is reachable from the existing stairs.
   for (const x of [-2.8, 2.8]) {
@@ -234,20 +248,18 @@ export function buildShip(parent: T.Group, origin: Point): ShipBuild {
   }
   // Pantry shelves and jars, low workbench and folded bedding make the rooms legible.
   addBox(3.65, 0, -15.2, 1.1, 1.5, 1, darkWood, true);
-  addBox(3.65, 1.5, -15.2, 1.15, 0.12, 1.1, paleWood);
+  addBox(3.65, 1.5, -15.2, 1.15, 0.12, 1.1, paleWood, true);
   addBox(-5.4, 0, 3.9, 2.5, 0.8, 1, darkWood, true);
-  addBox(-5.4, 0.8, 3.9, 1.3, 0.12, 0.6, paleWood);
-  for (const z of [-15.8, -13.6]) {
-    addBox(-5.8, 0.5, z, 1.4, 0.1, 1.5, paleWood);
-  }
+  addBox(-5.4, 0.8, 3.9, 1.3, 0.12, 0.6, paleWood, true);
+  addBox(-5.8, 0, -15.8, 1.35, 0.5, 1.4, darkWood, true);
+  addBox(-5.8, 0.5, -15.8, 1.25, 0.12, 1.3, paleWood, true);
   // Repeated ribs expose the structure below deck. Rails follow the changing hull width.
   for (let z = -19; z <= 19; z += 2) {
     const w = halfWidth(z);
     for (const side of [-1, 1]) {
       addBox(side * (w - 0.2), 0.15, z, 0.22, 4, 0.22, darkWood);
       addBox(side * (w - 0.1), 4.2, z, 0.18, 1.15, 0.18, darkWood);
-      if (!(side === 1 && z >= 11 && z <= 15))
-        addBox(side * (w - 0.1), 4.2, z, 0.24, 1.05, 2.1, timber, true);
+      addBox(side * (w - 0.1), 4.2, z, 0.24, 1.05, 2.1, timber, true);
     }
   }
   for (const z of [-19, 19])
@@ -268,9 +280,8 @@ export function buildShip(parent: T.Group, origin: Point): ShipBuild {
     spoke.rotation.z = (i * Math.PI) / 4;
     wheel.add(spoke);
   }
-  // Low table, bedding and stores make distinct living spaces below deck.
+  // Low tables and stores make distinct living spaces below deck.
   for (const z of [-12, -8, -4]) {
-    addBox(-5.5, 0.5, z, 1.2, 0.12, 2.3, paleWood);
     addBox(3.4, 0, z, 1.3, 0.7, 1.1, timber, true);
   }
   for (const z of [-7, 6]) {
@@ -299,7 +310,7 @@ export function buildShip(parent: T.Group, origin: Point): ShipBuild {
       y: origin.y + 4.2,
       z: origin.z + z,
       height: 14,
-      radius: 0.3,
+      radius: 0.25,
     });
   }
   for (const { geometry, material, matrices } of batches.values()) {
@@ -314,40 +325,18 @@ export function buildShip(parent: T.Group, origin: Point): ShipBuild {
     y: y + origin.y,
     z: z + origin.z,
   });
-  const cameraRooms: CameraRoom[] = [
-    {
-      id: "ship-common-room",
-      bounds: {
-        minX: origin.x - 7.5,
-        maxX: origin.x + 4.0,
-        minZ: origin.z + 12.0,
-        maxZ: origin.z + 18.5,
-        minY: origin.y - 0.5,
-        maxY: origin.y + 3.0,
-      },
-      distance: 3.2,
-      elevation: 0.18,
-      targetHeight: 0.85,
-      entryEyes: [point(-1, 1.8, 14.5), point(0, 1.8, 16.5)],
-      exitEyes: [point(3.5, 1.8, 11), point(6, 2.2, 9)],
-    },
-    {
-      id: "ship-fore-cabins",
-      bounds: {
-        minX: origin.x - 7.5,
-        maxX: origin.x + 4.5,
-        minZ: origin.z - 18.5,
-        maxZ: origin.z + 11.5,
-        minY: origin.y - 0.5,
-        maxY: origin.y + 3.0,
-      },
-      distance: 3.0,
-      elevation: 0.18,
-      targetHeight: 0.85,
-      entryEyes: [point(0, 1.8, 9), point(0, 1.8, 2), point(0, 1.8, -6)],
-      exitEyes: [point(6, 2.2, 9), point(6, 4.0, -0.5)],
-    },
-  ];
+  const underdeckViewBounds = {
+    minX: origin.x - 7.5,
+    maxX: origin.x + 7.5,
+    minZ: origin.z - 18.5,
+    maxZ: origin.z + 18.5,
+    minY: origin.y - 0.5,
+    maxY: origin.y + 3.6,
+  };
+  // Option A: Underdeck and stair traversal rely on the unified SM64 follow camera
+  // (ceiling pitch limiting, floor support, and spring-arm collision) without
+  // artificial camera room bounding boxes.
+  const cameraRooms: CameraRoom[] = [];
   return {
     group,
     solids,

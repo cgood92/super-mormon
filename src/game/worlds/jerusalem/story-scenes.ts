@@ -23,7 +23,7 @@ export type StoryHooks = {
   toast(text: string): void;
   complete(): void;
   checkpoint(point: Point): void;
-  setMarker(point: Point): void;
+  setMarker(point: Point & { beamHeight?: number }): void;
   setDisguise(enabled: boolean): void;
   caught(): void;
 };
@@ -404,7 +404,12 @@ export function createStoryScene(
     plates.group.visible = true;
   }
   const marker = () => {
-    if (phase === "offer" || phase === "laban") hooks.setMarker(story.laban);
+    if (phase === "offer" || phase === "laban")
+      hooks.setMarker(
+        id === "night" && phase === "laban"
+          ? { ...story.laban, beamHeight: 0.9 }
+          : story.laban,
+      );
     else if (phase === "flee") hooks.setMarker(story.gate);
     else if (phase === "cave") hooks.setMarker(story.cave ?? story.brothers);
     else if (phase === "zoram")
@@ -691,6 +696,24 @@ export function createStoryScene(
       if (!tradePursuit || pursuitArmed)
         guardGrace = Math.max(0, guardGrace - dt);
       const pursuit = tradePursuit && pursuitArmed;
+      // Mutual separation force to prevent pursuers from merging
+      for (let i = 0; i < guards.length; i++) {
+        for (let j = i + 1; j < guards.length; j++) {
+          const g1 = guards[i].state;
+          const g2 = guards[j].state;
+          const dist = Math.hypot(g1.x - g2.x, g1.z - g2.z);
+          if (dist < 1.35 && dist > 0.001) {
+            const push = (1.35 - dist) * 0.5;
+            const nx = (g1.x - g2.x) / dist;
+            const nz = (g1.z - g2.z) / dist;
+            g1.x += nx * push;
+            g1.z += nz * push;
+            g2.x -= nx * push;
+            g2.z -= nz * push;
+          }
+        }
+      }
+
       for (let i = 0; i < guards.length; i++) {
         const guard = guards[i];
         const active =
@@ -700,8 +723,16 @@ export function createStoryScene(
             near(guard.state, p, 3.5) &&
             near(guardPoints[i], p, 6) &&
             hasLineOfSight(guard.state, player, world.solids));
-        if (active) stepActor(guard, p, dt, id === "night" ? 2.2 : 4.5, world);
-        else {
+        if (active) {
+          const flankSign = i % 2 === 0 ? 1 : -1;
+          const target = {
+            x: p.x + (i === 0 ? 0.6 : -0.6) * flankSign,
+            y: player.y,
+            z: p.z + (i === 0 ? -0.4 : 0.4) * flankSign,
+          };
+          const guardSpeed = (id === "night" ? 2.1 : 4.3) + (i % 2) * 0.35;
+          stepActor(guard, target, dt, guardSpeed, world);
+        } else {
           guard.state.runSpeed = 0;
           guard.state.move = "idle";
           guard.rig.update(dt, guard.state);
@@ -739,7 +770,7 @@ export function createStoryScene(
         offer: "Offer your family's treasure to Laban",
         flee: "Escape through the city gate with your brothers",
         cave: "Lead your brothers to the cave",
-        laban: "Find Laban in the night city",
+        laban: "Find Laban at night (drunk and sleeping)",
         zoram: "Find Zoram at the treasury",
         plates: "Take the brass plates",
         escape: "Lead Zoram outside to your brothers",

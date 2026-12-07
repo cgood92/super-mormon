@@ -4,6 +4,10 @@ const damp = (speed: number, dt: number) =>
   1 - Math.exp(-speed * Math.min(Math.max(dt, 0), 0.1));
 const angleDiff = (a: number, b: number) =>
   Math.atan2(Math.sin(a - b), Math.cos(a - b));
+/** Anatomical neck rotation limits (radians) relative to the torso. */
+export const MAX_NECK_YAW = 1.05;
+export const MAX_NECK_PITCH = 0.55;
+
 /** Existing motion solver, operating only on a lightweight transform skeleton. */
 export function createMotionDriver(role: CharacterRole): {
   group: T.Group;
@@ -65,15 +69,18 @@ export function createMotionDriver(role: CharacterRole): {
     group,
     update(dt, state) {
       dt = Math.min(Math.max(dt, 0), 0.1);
+      const vx = state.vx ?? 0;
+      const vz = state.vz ?? 0;
+      const vy = state.vy ?? 0;
       group.position.set(state.x, state.y, state.z);
       if (firstUpdate) {
         renderedYaw = state.yaw;
-        previousVx = state.vx;
-        previousVz = state.vz;
-        previousX = state.x - state.vx * dt;
-        previousZ = state.z - state.vz * dt;
+        previousVx = vx;
+        previousVz = vz;
+        previousX = state.x - vx * dt;
+        previousZ = state.z - vz * dt;
         previousForwardSpeed =
-          Math.sin(state.yaw) * state.vx + Math.cos(state.yaw) * state.vz;
+          Math.sin(state.yaw) * vx + Math.cos(state.yaw) * vz;
         firstUpdate = false;
       }
       const previousYaw = renderedYaw;
@@ -109,9 +116,9 @@ export function createMotionDriver(role: CharacterRole): {
       const speed = Math.min(1, state.runSpeed / 6.5);
       gaitBlend += ((state.grounded ? speed : 0) - gaitBlend) * damp(10, dt);
       const localForward =
-        Math.sin(renderedYaw) * state.vx + Math.cos(renderedYaw) * state.vz;
+        Math.sin(renderedYaw) * vx + Math.cos(renderedYaw) * vz;
       const localLateral =
-        Math.cos(renderedYaw) * state.vx - Math.sin(renderedYaw) * state.vz;
+        Math.cos(renderedYaw) * vx - Math.sin(renderedYaw) * vz;
       const headingError = angleDiff(state.yaw, renderedYaw);
       let bankTarget = Math.max(
         -0.16,
@@ -132,8 +139,8 @@ export function createMotionDriver(role: CharacterRole): {
       if (state.grounded) {
         // Acceleration is measured in world space before projecting it into
         // the rendered heading: turning alone must not invent braking.
-        const ax = dt > 0 ? (state.vx - previousVx) / dt : 0;
-        const az = dt > 0 ? (state.vz - previousVz) / dt : 0;
+        const ax = dt > 0 ? (vx - previousVx) / dt : 0;
+        const az = dt > 0 ? (vz - previousVz) / dt : 0;
         const moving = Math.min(1, state.runSpeed / 1.5);
         const anticipation = (acceleration: number) =>
           Math.max(-0.055, Math.min(0.055, acceleration * 0.002)) * moving;
@@ -150,8 +157,8 @@ export function createMotionDriver(role: CharacterRole): {
         leanTarget *= limit;
         bankTarget *= limit;
       }
-      previousVx = state.vx;
-      previousVz = state.vz;
+      previousVx = vx;
+      previousVz = vz;
       turnBank += (bankTarget - turnBank) * damp(14, dt);
       forwardLean += (leanTarget - forwardLean) * damp(12, dt);
       const fullStrideAngle = 0.23 + speed * 0.18;
@@ -168,8 +175,10 @@ export function createMotionDriver(role: CharacterRole): {
           (Math.min(traveled, state.runSpeed * dt * 1.5) * Math.PI) /
           (2 * halfStep);
         idlePhase += dt;
-        if (!wasGrounded)
-          landing = Math.min(1, 0.28 + Math.abs(lastAirVy) * 0.075);
+        if (!wasGrounded) {
+          const runSquash = 1 - 0.5 * speed;
+          landing = Math.min(1, 0.28 + Math.abs(lastAirVy) * 0.075) * runSquash;
+        }
         airTime = 0;
       } else {
         airTime += dt;
@@ -256,7 +265,12 @@ export function createMotionDriver(role: CharacterRole): {
       body.rotation.y = 0;
       cloak.rotation.x =
         -0.08 - gaitBlend * 0.18 + Math.sin(phase * 1.3) * gaitBlend * 0.035;
-      head.rotation.y = Math.sin(idlePhase * 0.4) * 0.055 + turnDiff * 0.45;
+      const turnLead = T.MathUtils.clamp(turnDiff * 0.45, -0.55, 0.55);
+      head.rotation.y = T.MathUtils.clamp(
+        Math.sin(idlePhase * 0.4) * 0.055 + turnLead,
+        -MAX_NECK_YAW,
+        MAX_NECK_YAW,
+      );
       head.rotation.x = state.grounded
         ? armored
           ? 0.07
@@ -265,7 +279,12 @@ export function createMotionDriver(role: CharacterRole): {
       head.rotation.z = 0;
 
       const move =
-        state.crouching && !state.grounded && state.move !== "groundPound"
+        state.crouching &&
+        !state.grounded &&
+        state.move !== "groundPound" &&
+        state.move !== "climb" &&
+        state.move !== "handstand" &&
+        state.move !== "swim"
           ? "crouch"
           : (state.move ??
             (state.crouching
@@ -303,10 +322,14 @@ export function createMotionDriver(role: CharacterRole): {
         body.rotation.z = 0;
         for (let i = 0; i < 2; i++) {
           const cycle = Math.sin(phase + i * Math.PI);
-          arms[i].rotation.set(-Math.PI / 2 + cycle * 0.12, 0, 0);
+          arms[i].rotation.set(
+            -Math.PI / 2 + cycle * 0.14,
+            (i === 0 ? -1 : 1) * 0.03,
+            0,
+          );
           legs[i].rotation.set(-Math.PI / 2 - cycle * 0.1, 0, 0);
           knees[i].rotation.x = Math.PI / 2;
-          feet[i].rotation.x = 0;
+          feet[i].rotation.x = -0.22;
         }
         head.rotation.set(-Math.PI / 2, 0, 0);
       } else if (move === "crouch") {
@@ -321,19 +344,22 @@ export function createMotionDriver(role: CharacterRole): {
         arms[0].rotation.x = arms[1].rotation.x = -0.55;
         head.rotation.x = -0.1;
       } else if (move === "kneel") {
-        body.scale.y = 0.84;
-        body.position.y = -0.145;
-        body.rotation.x = 0.26;
-        body.rotation.z = 0;
-        legs[0].rotation.set(-1.42, 0, 0);
-        legs[1].rotation.set(-1.42, 0, 0);
-        knees[0].rotation.set(2.4, 0, 0);
-        knees[1].rotation.set(2.4, 0, 0);
-        feet[0].rotation.set(-0.95, 0, 0);
-        feet[1].rotation.set(-0.95, 0, 0);
-        arms[0].rotation.set(-1.25, 0.14, 0.35);
-        arms[1].rotation.set(-1.25, -0.14, -0.35);
-        head.rotation.x = 0.25;
+        // Reverent kneeling prayer / council pose:
+        // Torso upright with gentle reverent bow, head tilted peacefully downward,
+        // hands folded reverently in front of the chest, knees resting naturally on the ground,
+        // shins and feet extending back along the floor within the garment drape.
+        body.scale.set(1, 0.84, 1);
+        body.position.y = -0.21;
+        body.rotation.set(0.1, 0, 0);
+        legs[0].rotation.set(-0.28, 0, 0);
+        legs[1].rotation.set(-0.28, 0, 0);
+        knees[0].rotation.set(2.2, 0, 0);
+        knees[1].rotation.set(2.2, 0, 0);
+        feet[0].rotation.set(0.6, 0, 0);
+        feet[1].rotation.set(0.6, 0, 0);
+        arms[0].rotation.set(-0.42, 0.22, 0.78);
+        arms[1].rotation.set(-0.42, -0.22, -0.78);
+        head.rotation.set(0.22, 0, 0);
       } else if (move === "jump") {
         // SM64 single jump: iconic fist punch into the air, opposite leg raised high
         arms[1].rotation.set(-2.25, 0, -0.15); // right fist raised high
@@ -652,18 +678,47 @@ export function createMotionDriver(role: CharacterRole): {
         arms[1].rotation.x = -0.75;
         legs[0].rotation.x = -0.85;
         legs[1].rotation.x = 0.7;
-      } else if (move === "ledgeHang") {
-        body.position.y = 0;
-        arms[0].rotation.x = -2.7;
-        arms[1].rotation.x = -2.7;
-        legs[0].rotation.x = 0.2;
-        legs[1].rotation.x = -0.2;
       } else if (move === "climb") {
-        const cycle = Math.sin(moveTime * 11);
-        arms[0].rotation.x = -2.5 + cycle * 0.35;
-        arms[1].rotation.x = -2.5 - cycle * 0.35;
-        legs[0].rotation.x = -0.3 - cycle * 0.4;
-        legs[1].rotation.x = -0.3 + cycle * 0.4;
+        // SM64 pole climbing: arms wrapped around trunk, knees and inner feet clasping bark,
+        // alternating reach and knee-hitch when ascending/sliding
+        const isClimbing =
+          Math.abs(state.vy ?? 0) > 0.1 || (state.runSpeed ?? 0) > 0.1;
+        if (isClimbing) {
+          const cycle = Math.sin(moveTime * 10);
+          arms[0].rotation.set(-2.2 + cycle * 0.45, -0.25, -0.3);
+          arms[1].rotation.set(-2.2 - cycle * 0.45, 0.25, 0.3);
+          legs[0].rotation.set(-0.4 - cycle * 0.35, 0, 0.2);
+          legs[1].rotation.set(-0.4 + cycle * 0.35, 0, -0.2);
+          knees[0].rotation.set(0.8 + cycle * 0.3, 0, 0);
+          knees[1].rotation.set(0.8 - cycle * 0.3, 0, 0);
+          feet[0].rotation.set(0.2, 0, 0.15);
+          feet[1].rotation.set(0.2, 0, -0.15);
+        } else {
+          // Stationary holding pole: torso hugging trunk, arms wrapped with bent elbows,
+          // knees & inner feet clasping bark
+          arms[0].rotation.set(-1.95, -0.28, -0.32);
+          arms[1].rotation.set(-1.95, 0.28, 0.32);
+          legs[0].rotation.set(-0.45, 0, 0.22);
+          legs[1].rotation.set(-0.45, 0, -0.22);
+          knees[0].rotation.set(0.9, 0, -0.15);
+          knees[1].rotation.set(0.9, 0, 0.15);
+          feet[0].rotation.set(0.2, 0, 0.2);
+          feet[1].rotation.set(0.2, 0, -0.2);
+        }
+      } else if (move === "handstand") {
+        // SM64 top-of-pole handstand: inverted 180 deg, balancing on arms on pole rim,
+        // legs extended straight up with gentle balance sway
+        body.position.y = 0.52;
+        body.rotation.x = Math.PI;
+        body.rotation.z = Math.sin(moveTime * 2.5) * 0.04;
+        arms[0].rotation.set(-2.95, 0, 0.08);
+        arms[1].rotation.set(-2.95, 0, -0.08);
+        legs[0].rotation.set(0.08, 0, 0.12);
+        legs[1].rotation.set(0.08, 0, -0.12);
+        knees[0].rotation.set(0, 0, 0);
+        knees[1].rotation.set(0, 0, 0);
+        feet[0].rotation.set(0.35, 0, 0);
+        feet[1].rotation.set(0.35, 0, 0);
       }
       if (state.dancing && move === "idle") {
         const beat = (state.danceTime ?? idlePhase) * 4;
@@ -680,7 +735,6 @@ export function createMotionDriver(role: CharacterRole): {
         state.carrying &&
         !state.holdingBanner &&
         move !== "crawl" &&
-        move !== "ledgeHang" &&
         move !== "climb"
       ) {
         arms[0].rotation.x = -1.1;
@@ -691,7 +745,7 @@ export function createMotionDriver(role: CharacterRole): {
       if (state.holdingBanner) {
         // Keep the shield at his side; the free right hand bears the pole.
         arms[0].rotation.set(-0.08, 0, 0.08);
-        if (move !== "crawl" && move !== "ledgeHang" && move !== "climb") {
+        if (move !== "crawl" && move !== "climb") {
           const flourish = state.wave ? Math.sin(idlePhase * 5) * 0.1 : 0;
           arms[1].rotation.set(-1.95 + flourish, 0, -0.16);
         }
@@ -705,6 +759,39 @@ export function createMotionDriver(role: CharacterRole): {
         arms[1].rotation.z = 0.12;
         body.rotation.x = 0.1;
         head.rotation.x = 0.12;
+      }
+      if (state.holdingSword && move !== "crawl" && move !== "climb") {
+        if (state.swordSlash !== undefined) {
+          const s = Math.max(0, Math.min(1, state.swordSlash));
+          if (s < 0.35) {
+            // Windup: right arm draws high and back above shoulder
+            const w = s / 0.35;
+            arms[1].rotation.set(-1.25 - w * 0.9, -0.2, 0.3 + w * 0.35);
+            arms[0].rotation.set(-0.4, 0.15, -0.35);
+            body.rotation.y = w * 0.15;
+          } else if (s < 0.65) {
+            // Downward cleaving slash across the body
+            const p = (s - 0.35) / 0.3;
+            arms[1].rotation.set(
+              -2.15 + p * 1.55,
+              -0.2 + p * 0.55,
+              0.65 - p * 1.1,
+            );
+            arms[0].rotation.set(-0.4 + p * 0.75, 0.15, -0.35 - p * 0.15);
+            body.rotation.y = 0.15 - p * 0.35;
+          } else {
+            // Heroic resolute follow-through presentation
+            const f = (s - 0.65) / 0.35;
+            arms[1].rotation.set(-0.6 - f * 0.3, 0.35, -0.45);
+            arms[0].rotation.set(0.35 - f * 0.4, 0.15, -0.5);
+            body.rotation.y = -0.2;
+          }
+        } else {
+          // En-garde combat stance: right arm holds sword forward and angled up in guard,
+          // left arm held back for combat balance.
+          arms[1].rotation.set(-1.25, -0.2, 0.3);
+          arms[0].rotation.set(-0.4, 0.15, -0.35);
+        }
       }
       if (state.holdingBow && move !== "crawl") {
         // Keep both hands on the equipment while the legs follow the gait.
@@ -724,6 +811,40 @@ export function createMotionDriver(role: CharacterRole): {
         }
         head.rotation.y = -0.06;
         body.rotation.x = 0.025;
+      }
+      const gazeAllowed =
+        !state.aiming &&
+        (move === "idle" ||
+          move === "run" ||
+          move === "crouch" ||
+          move === "jump" ||
+          move === "doubleJump" ||
+          move === "poundLand");
+      if (gazeAllowed && state.lookYaw === undefined) {
+        if (state.gazeYawOffset !== undefined) {
+          head.rotation.y = T.MathUtils.clamp(
+            head.rotation.y +
+              T.MathUtils.clamp(
+                state.gazeYawOffset,
+                -MAX_NECK_YAW,
+                MAX_NECK_YAW,
+              ),
+            -MAX_NECK_YAW,
+            MAX_NECK_YAW,
+          );
+        }
+        if (state.gazePitchOffset !== undefined) {
+          head.rotation.x = T.MathUtils.clamp(
+            head.rotation.x -
+              T.MathUtils.clamp(
+                state.gazePitchOffset,
+                -MAX_NECK_PITCH,
+                MAX_NECK_PITCH,
+              ),
+            -MAX_NECK_PITCH,
+            MAX_NECK_PITCH,
+          );
+        }
       }
       // Sight checks and the visible head use the same world-space gaze.
       if (state.lookYaw !== undefined)
