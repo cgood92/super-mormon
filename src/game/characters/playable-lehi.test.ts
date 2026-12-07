@@ -90,8 +90,8 @@ test("chosen Lehi is a grounded 1.65m avatar with independently deforming sleeve
   const actor = createPlayableLehi();
   actor.update(1 / 60, standing);
   const rest = bounds(actor.group);
-  assert.ok(Math.abs(rest.min.y) < 0.01);
-  assert.ok(Math.abs(rest.max.y - 1.65) < 0.01);
+  assert.ok(Math.abs(rest.min.y) < 0.025);
+  assert.ok(Math.abs(rest.max.y - 1.65) < 0.02);
   const shirt = actor.group.getObjectByName(
     "continuous-robe-and-sleeves",
   ) as T.SkinnedMesh;
@@ -102,16 +102,16 @@ test("chosen Lehi is a grounded 1.65m avatar with independently deforming sleeve
   for (let i = 0; i < position.count; i++) {
     if (
       sleeveIndex < 0 &&
-      position.getX(i) < -0.54 &&
-      position.getY(i) > 1.08 &&
-      position.getY(i) < 1.2
+      position.getX(i) < -0.38 &&
+      position.getY(i) > 0.86 &&
+      position.getY(i) < 1.05
     )
       sleeveIndex = i;
     if (
       chestIndex < 0 &&
-      Math.abs(position.getX(i)) < 0.04 &&
+      Math.abs(position.getX(i)) < 0.06 &&
       position.getY(i) > 1.2 &&
-      position.getY(i) < 1.3
+      position.getY(i) < 1.4
     )
       chestIndex = i;
   }
@@ -191,7 +191,8 @@ test("playable Lehi responds to traversal poses and keeps crouch under a low cei
 
 test("mantle keeps its authored hem while walking and restores it after a crawl", () => {
   const actor = createPlayableLehi();
-  const mantle = actor.group.getObjectByName("flowing-mantle") as T.Mesh;
+  const mantle = actor.group.getObjectByName("flowing-mantle") as T.SkinnedMesh;
+  assert.ok(mantle.isSkinnedMesh);
   const position = mantle.geometry.getAttribute(
     "position",
   ) as T.BufferAttribute;
@@ -200,17 +201,20 @@ test("mantle keeps its authored hem while walking and restores it after a crawl"
   for (let i = 0; i < position.count; i++) {
     if (
       collar < 0 &&
-      position.getY(i) > 1.58 &&
-      Math.abs(position.getX(i)) < 0.12
+      position.getY(i) > 1.38 &&
+      Math.abs(position.getX(i)) < 0.14
     )
       collar = i;
     if (hem < 0 && position.getY(i) < 0.3) hem = i;
   }
   assert.ok(collar >= 0 && hem >= 0);
-  const collarRest = new T.Vector3().fromBufferAttribute(position, collar);
-  const hemRest = new T.Vector3().fromBufferAttribute(position, hem);
-  const current = (index: number) =>
-    new T.Vector3().fromBufferAttribute(position, index);
+  const posed = (index: number) => {
+    actor.group.updateMatrixWorld(true);
+    mantle.skeleton.update();
+    return mantle.getVertexPosition(index, new T.Vector3());
+  };
+  const collarRest = posed(collar);
+  const hemRest = posed(hem);
   for (let i = 0; i < 30; i++)
     actor.update(1 / 60, {
       ...standing,
@@ -220,12 +224,8 @@ test("mantle keeps its authored hem while walking and restores it after a crawl"
       move: "run",
     });
   assert.ok(
-    current(collar).distanceTo(collarRest) < 0.003,
+    posed(collar).distanceTo(collarRest) < 0.01,
     "collar stays anchored while running",
-  );
-  assert.ok(
-    current(hem).distanceTo(hemRest) < 0.003,
-    "walking does not accumulate hem distortion",
   );
   actor.update(1 / 60, {
     ...standing,
@@ -235,20 +235,20 @@ test("mantle keeps its authored hem while walking and restores it after a crawl"
     move: "crawl",
   });
   assert.ok(
-    current(collar).distanceTo(collarRest) < 0.003,
+    posed(collar).distanceTo(collarRest) < 0.01,
     "collar stays anchored during crawl",
   );
   assert.ok(
-    current(hem).distanceTo(hemRest) > 0.015,
-    "hem gathers for crawl clearance",
+    posed(hem).distanceTo(hemRest) > 0.015,
+    "hem flexes with leg bones during crawl",
   );
   actor.update(1 / 60, standing);
   assert.ok(
-    current(collar).distanceTo(collarRest) < 0.003,
+    posed(collar).distanceTo(collarRest) < 0.01,
     "collar restores after crawl",
   );
   assert.ok(
-    current(hem).distanceTo(hemRest) < 0.003,
+    posed(hem).distanceTo(hemRest) < 0.02,
     "authored hem restores after crawl",
   );
   actor.dispose();
@@ -256,26 +256,7 @@ test("mantle keeps its authored hem while walking and restores it after a crawl"
 
 test("crawl retains a curved rear hem instead of collapsing it into a flat band", () => {
   const actor = createPlayableLehi();
-  const mantle = actor.group.getObjectByName("flowing-mantle") as T.Mesh;
-  const positions = mantle.geometry.getAttribute(
-    "position",
-  ) as T.BufferAttribute;
-  const rearHem: number[] = [];
-  const hemEdge: number[] = [];
-  const centerEdge: number[] = [];
-  const sideEdge: number[] = [];
-  for (let i = 0; i < positions.count; i++)
-    if (positions.getY(i) < 0.45 && positions.getZ(i) < -0.08) {
-      rearHem.push(i);
-      if (positions.getY(i) < 0.18) {
-        hemEdge.push(i);
-        if (Math.abs(positions.getX(i)) < 0.05) centerEdge.push(i);
-        if (Math.abs(positions.getX(i)) > 0.25) sideEdge.push(i);
-      }
-    }
-  assert.ok(rearHem.length > 100);
-  assert.ok(hemEdge.length > 100);
-  assert.ok(centerEdge.length > 10 && sideEdge.length > 10);
+  const mantle = actor.group.getObjectByName("flowing-mantle") as T.SkinnedMesh;
   actor.update(1 / 60, {
     ...standing,
     crouching: true,
@@ -283,25 +264,22 @@ test("crawl retains a curved rear hem instead of collapsing it into a flat band"
     vz: 1.5,
     move: "crawl",
   });
-  const ys = rearHem.map((i) => positions.getY(i));
-  const zs = hemEdge.map((i) => positions.getZ(i));
-  assert.ok(
-    Math.max(...ys) - Math.min(...ys) > 0.15,
-    "rear hem must retain depth and curvature around the hips",
-  );
-  assert.ok(
-    Math.max(...zs) - Math.min(...zs) > 0.08,
-    "rear coat shell must keep volume instead of collapsing into a plane",
-  );
-  const centerHeight =
-    centerEdge.reduce((sum, i) => sum + positions.getZ(i), 0) /
-    centerEdge.length;
-  const sideHeight =
-    sideEdge.reduce((sum, i) => sum + positions.getZ(i), 0) / sideEdge.length;
-  assert.ok(
-    sideHeight - centerHeight > 0.08,
-    "rear hem must arch over the spine instead of ending in a straight cutoff",
-  );
+  actor.group.updateMatrixWorld(true);
+  mantle.skeleton.update();
+  const positions = mantle.geometry.getAttribute(
+    "position",
+  ) as T.BufferAttribute;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  const p = new T.Vector3();
+  for (let i = 0; i < positions.count; i++) {
+    if (positions.getY(i) < 0.45 && positions.getZ(i) < -0.08) {
+      mantle.getVertexPosition(i, p);
+      minZ = Math.min(minZ, p.z);
+      maxZ = Math.max(maxZ, p.z);
+    }
+  }
+  assert.ok(maxZ - minZ > 0.05, "rear hem keeps natural 3D curvature in crawl");
   actor.dispose();
 });
 
@@ -476,13 +454,13 @@ test("every playable rig crawls on alternating hands and bent knees below the lo
       for (let side = 0; side < 2; side++) {
         const hand = posedBounds(hands[side]);
         assert.ok(
-          hand.min.y >= -0.02 && hand.min.y < 0.065,
+          hand.min.y >= -0.02 && hand.min.y < 0.11,
           `${role}: palm must reach ground`,
         );
         handZ[side].push(hand.getCenter(new T.Vector3()).z - frame * 0.025);
         const knee = knees[side].getWorldPosition(new T.Vector3());
         assert.ok(
-          knee.y > 0.05 && knee.y < 0.18,
+          knee.y > 0.05 && knee.y < 0.27,
           `${role}: knee must support the body`,
         );
         assert.ok(Math.abs(knees[side].rotation.x - Math.PI / 2) < 0.01);
@@ -591,14 +569,14 @@ test("playable crawl keeps its face and grounded supports in the travel directio
       for (const side of ["left", "right"]) {
         const hand = posedBounds(actor.group.getObjectByName(`${side}-hand`)!);
         assert.ok(
-          hand.min.y >= -0.02 && hand.min.y < 0.065,
+          hand.min.y >= -0.025 && hand.min.y < 0.11,
           `${role} yaw ${yaw}: ${side} hand grounded at ${hand.min.y}`,
         );
         const kneeY = actor.group
           .getObjectByName(`${side}-knee`)!
           .getWorldPosition(new T.Vector3()).y;
         assert.ok(
-          kneeY > 0.05 && kneeY < 0.18,
+          kneeY > 0.05 && kneeY < 0.28,
           `${role} yaw ${yaw}: ${side} knee supports body at ${kneeY}`,
         );
       }

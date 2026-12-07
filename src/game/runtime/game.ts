@@ -37,6 +37,7 @@ import { WorldSession } from "./world-session";
 import { Discoveries } from "./discoveries";
 import { Gameplay } from "./gameplay";
 import { CheckpointRecovery } from "./checkpoint-recovery";
+import { UpdateChecker } from "./update-checker";
 
 function parseSlowMoScale(search: string): number | null {
   try {
@@ -151,6 +152,13 @@ export class Game {
     this.ui,
     this.view,
   );
+  private readonly updateChecker = new UpdateChecker({
+    currentBuildId: __APP_BUILD_ID__,
+    versionUrl: `${import.meta.env.BASE_URL}version.json`,
+    enabled: import.meta.env.PROD,
+    onUpdateAvailable: () =>
+      this.ui.showUpdateAvailable(() => window.location.reload()),
+  });
   private started = false;
   private transition = false;
   private splashTime = 0;
@@ -174,6 +182,7 @@ export class Game {
     window.addEventListener("resize", () => this.view.resize());
     this.view.resize();
     this.ui.refreshControlHints();
+    this.updateChecker.start();
     void this.load(this.testScene ?? "hub");
     document.addEventListener("keydown", (e) => {
       if (

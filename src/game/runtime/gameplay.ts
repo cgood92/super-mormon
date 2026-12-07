@@ -5,6 +5,7 @@ import {
   type GameplayAnalytics,
 } from "./analytics";
 import { stepPlayer } from "../physics/physics";
+import { MAX_NECK_PITCH, MAX_NECK_YAW } from "../characters/character-motion";
 import {
   stepCarryObjects,
   dropObject,
@@ -71,7 +72,7 @@ export class Gameplay {
   readonly cameraTelemetry = new CameraTelemetry();
   private readonly cameraRelativeInput = new CameraRelativeInput();
   private movementYaw = 0;
-  private avatarGazeYaw = 0;
+  private avatarGazeYawOffset = 0;
   private avatarGazePitch = 0;
   private stepDistance = 0;
   private stepFoot = 1;
@@ -97,7 +98,7 @@ export class Gameplay {
     this.hubLocation = "";
     this.cameraTelemetry.reset();
     this.cameraRelativeInput.reset();
-    this.avatarGazeYaw = this.session.player.yaw;
+    this.avatarGazeYawOffset = 0;
     this.avatarGazePitch = 0;
     this.stepDistance = 0;
     this.stepFoot = 1;
@@ -377,99 +378,120 @@ export class Gameplay {
     const px = this.session.player.x;
     const py = this.session.player.y;
     const pz = this.session.player.z;
+    const playerMove = this.session.player.move;
+    const canLookAround =
+      !adventureAiming &&
+      (!playerMove ||
+        playerMove === "idle" ||
+        playerMove === "run" ||
+        playerMove === "crouch" ||
+        playerMove === "jump" ||
+        playerMove === "doubleJump" ||
+        playerMove === "poundLand");
     let bestScore = 0;
-    let targetYaw = this.session.player.yaw;
+    let targetYawOffset = 0;
     let targetPitch = 0;
 
-    for (const extra of this.session.extras) {
-      if (!extra.group.visible) continue;
-      const dx = extra.group.position.x - px;
-      const dy = extra.group.position.y + 1.2 - (py + 1.4);
-      const dz = extra.group.position.z - pz;
-      const dist = Math.hypot(dx, dz);
-      if (dist > 0.4 && dist < 6.5) {
-        const yaw = Math.atan2(dx, dz);
-        const yawDiff = Math.abs(
-          Math.atan2(
+    if (canLookAround) {
+      for (const extra of this.session.extras) {
+        if (!extra.group.visible) continue;
+        const dx = extra.group.position.x - px;
+        const dy = extra.group.position.y + 1.2 - (py + 1.4);
+        const dz = extra.group.position.z - pz;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.4 && dist < 6.5) {
+          const yaw = Math.atan2(dx, dz);
+          const yawOffset = Math.atan2(
             Math.sin(yaw - this.session.player.yaw),
             Math.cos(yaw - this.session.player.yaw),
-          ),
-        );
-        if (yawDiff < 1.35) {
-          const score = 1 / dist + 0.6;
-          if (score > bestScore) {
-            bestScore = score;
-            targetYaw = yaw;
-            targetPitch = Math.atan2(dy, dist);
+          );
+          if (Math.abs(yawOffset) <= MAX_NECK_YAW) {
+            const score = 1 / dist + 0.6;
+            if (score > bestScore) {
+              bestScore = score;
+              targetYawOffset = yawOffset;
+              targetPitch = T.MathUtils.clamp(
+                Math.atan2(dy, dist),
+                -MAX_NECK_PITCH,
+                MAX_NECK_PITCH,
+              );
+            }
           }
         }
       }
-    }
 
-    for (const [id, mesh] of this.session.treasureMeshes) {
-      if (this.session.collected.has(id) || !mesh.visible) continue;
-      const dx = mesh.position.x - px;
-      const dy = mesh.position.y - (py + 1.4);
-      const dz = mesh.position.z - pz;
-      const dist = Math.hypot(dx, dz);
-      if (dist > 0.3 && dist < 6.0) {
-        const yaw = Math.atan2(dx, dz);
-        const yawDiff = Math.abs(
-          Math.atan2(
+      for (const [id, mesh] of this.session.treasureMeshes) {
+        if (this.session.collected.has(id) || !mesh.visible) continue;
+        const dx = mesh.position.x - px;
+        const dy = mesh.position.y - (py + 1.4);
+        const dz = mesh.position.z - pz;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.3 && dist < 6.0) {
+          const yaw = Math.atan2(dx, dz);
+          const yawOffset = Math.atan2(
             Math.sin(yaw - this.session.player.yaw),
             Math.cos(yaw - this.session.player.yaw),
-          ),
-        );
-        if (yawDiff < 1.35) {
-          const score = 1 / dist + 0.9;
-          if (score > bestScore) {
-            bestScore = score;
-            targetYaw = yaw;
-            targetPitch = Math.atan2(dy, dist);
+          );
+          if (Math.abs(yawOffset) <= MAX_NECK_YAW) {
+            const score = 1 / dist + 0.9;
+            if (score > bestScore) {
+              bestScore = score;
+              targetYawOffset = yawOffset;
+              targetPitch = T.MathUtils.clamp(
+                Math.atan2(dy, dist),
+                -MAX_NECK_PITCH,
+                MAX_NECK_PITCH,
+              );
+            }
           }
         }
       }
-    }
 
-    if (this.session.player.grounded && this.session.player.runSpeed > 0.5) {
-      const forwardDist = 1.0;
-      const aheadX = px + Math.sin(this.session.player.yaw) * forwardDist;
-      const aheadZ = pz + Math.cos(this.session.player.yaw) * forwardDist;
-      let dropY = 0;
-      for (const solid of this.session.world.solids) {
-        const top = solid.y + solid.h;
-        if (
-          top <= py + 0.001 &&
-          aheadX + 0.32 > solid.x - solid.w / 2 &&
-          aheadX - 0.32 < solid.x + solid.w / 2 &&
-          aheadZ + 0.32 > solid.z - solid.d / 2 &&
-          aheadZ - 0.32 < solid.z + solid.d / 2
-        ) {
-          dropY = Math.max(dropY, top);
+      if (this.session.player.grounded && this.session.player.runSpeed > 0.5) {
+        const forwardDist = 1.0;
+        const aheadX = px + Math.sin(this.session.player.yaw) * forwardDist;
+        const aheadZ = pz + Math.cos(this.session.player.yaw) * forwardDist;
+        let dropY = 0;
+        for (const solid of this.session.world.solids) {
+          const top = solid.y + solid.h;
+          if (
+            top <= py + 0.001 &&
+            aheadX + 0.32 > solid.x - solid.w / 2 &&
+            aheadX - 0.32 < solid.x + solid.w / 2 &&
+            aheadZ + 0.32 > solid.z - solid.d / 2 &&
+            aheadZ - 0.32 < solid.z + solid.d / 2
+          ) {
+            dropY = Math.max(dropY, top);
+          }
         }
-      }
-      if (py - dropY > 1.8) {
-        const score = 1.2;
-        if (score > bestScore) {
-          bestScore = score;
-          targetYaw = this.session.player.yaw;
-          targetPitch = -0.45;
+        if (py - dropY > 1.8) {
+          const score = 1.2;
+          if (score > bestScore) {
+            bestScore = score;
+            targetYawOffset = 0;
+            targetPitch = -0.45;
+          }
         }
       }
     }
 
     const dampFactor = 1 - Math.exp(-8 * Math.min(Math.max(dt, 0), 0.1));
-    const gazeYawDiff = Math.atan2(
-      Math.sin(targetYaw - this.avatarGazeYaw),
-      Math.cos(targetYaw - this.avatarGazeYaw),
+    this.avatarGazeYawOffset = T.MathUtils.clamp(
+      this.avatarGazeYawOffset +
+        (targetYawOffset - this.avatarGazeYawOffset) * dampFactor,
+      -MAX_NECK_YAW,
+      MAX_NECK_YAW,
     );
-    this.avatarGazeYaw += gazeYawDiff * dampFactor;
-    this.avatarGazePitch += (targetPitch - this.avatarGazePitch) * dampFactor;
+    this.avatarGazePitch = T.MathUtils.clamp(
+      this.avatarGazePitch + (targetPitch - this.avatarGazePitch) * dampFactor,
+      -MAX_NECK_PITCH,
+      MAX_NECK_PITCH,
+    );
 
     this.session.avatar.update(dt, {
       ...this.session.player,
-      lookYaw: adventureAiming ? undefined : this.avatarGazeYaw,
-      lookPitch: adventureAiming ? undefined : this.avatarGazePitch,
+      gazeYawOffset: adventureAiming ? 0 : this.avatarGazeYawOffset,
+      gazePitchOffset: adventureAiming ? 0 : this.avatarGazePitch,
       crouching: this.organSeated || this.session.player.crouching,
       holdingBow,
       holdingSword,
