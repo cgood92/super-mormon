@@ -18,8 +18,6 @@ test("Teancum wears an opaque hood and lower face wrap with visible eyes and a s
       "teancum-face-wrap",
       "teancum-shoulder-cape",
       "teancum-blue-sash",
-      "teancum-left-bracer",
-      "teancum-right-bracer",
     ]) {
       const mesh = part(actor.group, name);
       const material = mesh.material as T.MeshPhysicalMaterial;

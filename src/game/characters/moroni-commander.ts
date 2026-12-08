@@ -12,18 +12,18 @@ export function addMoroniCommander(
   quality: "hero" | "npc" | "crowd",
 ) {
   const bronze = new T.MeshPhysicalMaterial({
-    color: 0x9e692f,
-    metalness: 0.7,
-    roughness: 0.43,
+    color: 0x8c5122,
+    metalness: 0.74,
+    roughness: 0.36,
   });
   const gold = new T.MeshPhysicalMaterial({
-    color: 0xc4964d,
-    metalness: 0.65,
-    roughness: 0.45,
+    color: 0xbf8b34,
+    metalness: 0.78,
+    roughness: 0.32,
   });
   const red = new T.MeshPhysicalMaterial({
-    color: 0x831c2d,
-    roughness: 1,
+    color: 0x6e1019,
+    roughness: 0.88,
     side: T.DoubleSide,
   });
   const wood = new T.MeshPhysicalMaterial({ color: 0x453022, roughness: 0.9 });
@@ -267,57 +267,69 @@ export function addMoroniCommander(
         const trim = add(band, gold, `moroni-${label}-bracer-band`);
         bracer.add(trim);
       }
+    // Wider shin greave clearance so leg/calf geometry never bleeds through
     const shin = new T.CylinderGeometry(
-      0.137,
-      0.105,
+      0.152,
+      0.122,
       0.38,
-      6,
+      8,
       1,
       true,
-      -Math.PI / 2,
-      Math.PI,
+      -Math.PI * 0.58,
+      Math.PI * 1.16,
     );
-    shin.translate(side * 0.205, 0.3, 0.015);
+    shin.translate(side * 0.205, 0.3, 0.022);
     add(shin, bronze, `moroni-${label}-greave`);
     box(
       `moroni-${label}-greave-trim`,
-      [side * 0.205, 0.47, 0.16],
-      [0.225, 0.035, 0.035],
+      [side * 0.205, 0.47, 0.175],
+      [0.24, 0.036, 0.036],
       gold,
     );
-    const panels = new T.BufferGeometry();
-    const pp: number[] = [],
-      pi: number[] = [];
-    // Closed, flared thigh coverage: front, back and both sides share one
-    // surface and follow the same leg/hip deformation through every pose.
-    const segments = quality === "crowd" ? 12 : 24;
-    for (let row = 0; row <= 6; row++) {
-      const v = row / 6;
-      for (let col = 0; col <= segments; col++) {
-        const angle = (col / segments) * Math.PI * 2;
-        pp.push(
-          side * 0.19 + Math.sin(angle) * (0.18 + 0.045 * v),
-          0.98 - 0.44 * v,
-          Math.cos(angle) * (0.255 + 0.035 * v),
+  }
+  // Single continuous pleated Roman-style warrior tunic skirt (waist to just above knees).
+  // One unified watertight surface with no center in-seam and a closed underside lip.
+  {
+    const skirtGeo = new T.BufferGeometry();
+    const sp: number[] = [];
+    const si: number[] = [];
+    const segs = quality === "crowd" ? 18 : 36;
+    const rows = [
+      // (y, rx, rz, pleatAmp) — broad enough to cleanly enclose thighs at every angle & crawl
+      [0.985, 0.36, 0.315, 0.0],
+      [0.89, 0.39, 0.34, 0.004],
+      [0.77, 0.415, 0.365, 0.009],
+      [0.64, 0.435, 0.385, 0.014],
+      [0.51, 0.455, 0.405, 0.017],
+      // Crisp rolled hem lip tucked inward so it never looks paper-thin from below
+      [0.535, 0.39, 0.345, 0.006],
+    ];
+    for (let r = 0; r < rows.length; r++) {
+      const [y, rx, rz, pleat] = rows[r];
+      for (let c = 0; c <= segs; c++) {
+        const angle = (c / segs) * Math.PI * 2;
+        const ripple = pleat * Math.cos(10 * angle);
+        sp.push(
+          Math.sin(angle) * (rx + ripple),
+          y,
+          Math.cos(angle) * (rz + ripple),
         );
       }
     }
-    for (let row = 0; row < 6; row++)
-      for (let col = 0; col < segments; col++) {
-        const n = row * (segments + 1) + col;
-        pi.push(
-          n,
-          n + segments + 1,
-          n + 1,
-          n + 1,
-          n + segments + 1,
-          n + segments + 2,
-        );
+    const stride = segs + 1;
+    for (let r = 0; r < rows.length - 1; r++) {
+      for (let c = 0; c < segs; c++) {
+        const a = r * stride + c;
+        const b = a + 1;
+        const d = a + stride;
+        const e = d + 1;
+        si.push(a, d, b, b, d, e);
       }
-    panels.setAttribute("position", new T.Float32BufferAttribute(pp, 3));
-    panels.setIndex(pi);
-    panels.computeVertexNormals();
-    add(panels, cream, `moroni-${label}-hip-lame`);
+    }
+    skirtGeo.setAttribute("position", new T.Float32BufferAttribute(sp, 3));
+    skirtGeo.setIndex(si);
+    skirtGeo.computeVertexNormals();
+    add(skirtGeo, cream, "moroni-roman-skirt");
   }
   box("moroni-belt", [0, 0.965, 0.315], [0.52, 0.065, 0.045], wood);
   const buckle = new T.CylinderGeometry(0.055, 0.055, 0.025, 8);
