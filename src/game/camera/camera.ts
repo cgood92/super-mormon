@@ -620,7 +620,7 @@ export class FollowCamera {
     const prevFocusY = this.focus.y;
     const focusRate =
       wantY < this.focus.y
-        ? 12 + 12 * clamp((this.focus.y - wantY - 0.4) / 0.8, 0, 1)
+        ? 14 + 14 * clamp((this.focus.y - wantY - 0.25) / 0.7, 0, 1)
         : 12;
     this.focus.y += (wantY - this.focus.y) * ease(focusRate, dt);
     if (Math.abs(wantY - this.focus.y) > 2.5) this.focus.y = wantY;

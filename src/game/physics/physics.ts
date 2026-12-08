@@ -861,7 +861,7 @@ export function stepPlayer(
         setMove(player, "turnSkid");
       }
       const maxDelta =
-        (player.grounded || player.coyoteTime > 0
+        (player.grounded || player.coyoteTime > 0 || input.traversal === false
           ? length < 0.01
             ? FRICTION
             : reverse
