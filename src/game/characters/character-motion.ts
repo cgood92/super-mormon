@@ -59,9 +59,9 @@ function sampleFlipProfile(
   };
 }
 
-const TRIPLE_FLIP_PROFILE = createFlipProfile(0.34, 0.88);
-const BACKFLIP_PROFILE = createFlipProfile(0.38, 0.92);
-const SIDEFLIP_PROFILE = createFlipProfile(0.5, 1.0);
+const TRIPLE_FLIP_PROFILE = createFlipProfile(0.28, 0.85);
+const BACKFLIP_PROFILE = createFlipProfile(0.32, 0.9);
+const SIDEFLIP_PROFILE = createFlipProfile(0.45, 1.0);
 
 /** Anatomical neck rotation limits (radians) relative to the torso. */
 export const MAX_NECK_YAW = 1.05;
@@ -234,8 +234,8 @@ export function createMotionDriver(role: CharacterRole): {
           (2 * halfStep);
         idlePhase += dt;
         if (!wasGrounded) {
-          const runSquash = 1 - 0.5 * speed;
-          landing = Math.min(1, 0.28 + Math.abs(lastAirVy) * 0.075) * runSquash;
+          const runSquash = 1 - 0.45 * speed;
+          landing = Math.min(1, 0.22 + Math.abs(lastAirVy) * 0.055) * runSquash;
         }
         airTime = 0;
       } else {
@@ -245,7 +245,7 @@ export function createMotionDriver(role: CharacterRole): {
       previousX = state.x;
       previousZ = state.z;
       wasGrounded = state.grounded;
-      landing = landing > 0.005 ? landing * Math.exp(-8.5 * dt) : 0;
+      landing = landing > 0.005 ? landing * Math.exp(-9.5 * dt) : 0;
       const stride = Math.sin(phase) * strideAmplitude;
       for (let i = 0; i < 2; i++) {
         const legPhase =
@@ -262,7 +262,7 @@ export function createMotionDriver(role: CharacterRole): {
             ? strideAmplitude * (2 * progress - 1)
             : strideAmplitude * (1 - 2 * returnStep);
           knees[i].rotation.x =
-            0.025 * gaitBlend + swing * 0.52 * gaitBlend + landing * 0.35;
+            0.025 * gaitBlend + swing * 0.52 * gaitBlend + landing * 0.58;
           feet[i].rotation.x = -legs[i].rotation.x - knees[i].rotation.x * 0.9;
         } else {
           legs[i].rotation.x =
@@ -313,12 +313,12 @@ export function createMotionDriver(role: CharacterRole): {
       body.position.y =
         (1 - Math.cos(phase * 2)) * 0.015 * gaitBlend +
         Math.sin(idlePhase * 0.55) * 0.009 -
-        landing * 0.095;
+        landing * 0.14;
       body.position.z = 0;
       // The model's unscaled head reaches 1.94; physics reserves 1.65.
-      body.scale.y = 0.84 * (1 - landing * 0.09);
-      body.scale.x = 1 + landing * 0.045;
-      body.scale.z = 1 + landing * 0.045;
+      body.scale.y = 0.84 * (1 - landing * 0.12);
+      body.scale.x = 1 + landing * 0.06;
+      body.scale.z = 1 + landing * 0.06;
       const turnDiff = angleDiff(state.yaw, renderedYaw);
       body.rotation.z = turnBank;
       body.rotation.x = (armored ? 0.055 : 0) + forwardLean;
@@ -422,26 +422,26 @@ export function createMotionDriver(role: CharacterRole): {
         head.rotation.set(0.22, 0, 0);
       } else if (move === "jump") {
         // SM64 single jump: iconic fist punch & high knee on launch/ascent,
-        // smoothly relaxing into landing anticipation as downward speed builds.
-        const fallRaw = Math.max(0, Math.min(1, (-(state.vy ?? 0) - 1.5) / 8));
+        // smoothly transitioning into wind-driven free-fall brace on descent.
+        const fallRaw = Math.max(0, Math.min(1, (-(state.vy ?? 0) - 2.0) / 11));
         const fallT = fallRaw * fallRaw * (3 - 2 * fallRaw);
         arms[1].rotation.set(
-          T.MathUtils.lerp(-2.25, -0.65, fallT),
+          T.MathUtils.lerp(-2.25, -1.45, fallT),
           0,
-          T.MathUtils.lerp(-0.15, -0.32, fallT),
+          T.MathUtils.lerp(-0.15, -0.58, fallT),
         );
         arms[0].rotation.set(
-          T.MathUtils.lerp(0.38, -0.45, fallT),
+          T.MathUtils.lerp(0.38, -1.35, fallT),
           0,
-          T.MathUtils.lerp(0.2, 0.32, fallT),
+          T.MathUtils.lerp(0.2, 0.58, fallT),
         );
-        legs[0].rotation.set(T.MathUtils.lerp(-0.55, -0.22, fallT), 0, 0);
-        knees[0].rotation.set(T.MathUtils.lerp(1.05, 0.42, fallT), 0, 0);
-        legs[1].rotation.set(T.MathUtils.lerp(0.32, 0.15, fallT), 0, 0);
-        knees[1].rotation.set(T.MathUtils.lerp(0.38, 0.32, fallT), 0, 0);
-        feet[0].rotation.set(T.MathUtils.lerp(0.52, 0.22, fallT), 0, 0);
-        feet[1].rotation.set(T.MathUtils.lerp(0.55, 0.25, fallT), 0, 0);
-        head.rotation.set(T.MathUtils.lerp(-0.16, 0.1, fallT), 0, 0);
+        legs[0].rotation.set(T.MathUtils.lerp(-0.55, -0.32, fallT), 0, 0);
+        knees[0].rotation.set(T.MathUtils.lerp(1.05, 0.55, fallT), 0, 0);
+        legs[1].rotation.set(T.MathUtils.lerp(0.32, 0.24, fallT), 0, 0);
+        knees[1].rotation.set(T.MathUtils.lerp(0.38, 0.42, fallT), 0, 0);
+        feet[0].rotation.set(T.MathUtils.lerp(0.52, 0.2, fallT), 0, 0);
+        feet[1].rotation.set(T.MathUtils.lerp(0.55, 0.22, fallT), 0, 0);
+        head.rotation.set(T.MathUtils.lerp(-0.16, 0.2, fallT), 0, 0);
       } else if (move === "doubleJump") {
         // SM64 double jump: hands down/back, feet together, toes pointing down, head up
         const ascending = (state.vy ?? 0) >= 0;
@@ -456,15 +456,25 @@ export function createMotionDriver(role: CharacterRole): {
           feet[1].rotation.set(0.58, 0, 0);
           head.rotation.set(-0.28, 0, 0);
         } else {
-          arms[0].rotation.set(-0.45, 0, 0.3);
-          arms[1].rotation.set(-0.45, 0, -0.3);
-          legs[0].rotation.set(-0.25, 0, 0);
-          legs[1].rotation.set(0.2, 0, 0);
-          knees[0].rotation.set(0.5, 0, 0);
-          knees[1].rotation.set(0.35, 0, 0);
-          feet[0].rotation.set(0.35, 0, 0);
-          feet[1].rotation.set(0.35, 0, 0);
-          head.rotation.set(0.08, 0, 0);
+          const fallRaw = Math.max(0, Math.min(1, (-(state.vy ?? 0) - 2) / 12));
+          const fallT = fallRaw * fallRaw * (3 - 2 * fallRaw);
+          arms[0].rotation.set(
+            T.MathUtils.lerp(-0.45, -1.55, fallT),
+            0,
+            T.MathUtils.lerp(0.3, 0.62, fallT),
+          );
+          arms[1].rotation.set(
+            T.MathUtils.lerp(-0.45, -1.55, fallT),
+            0,
+            T.MathUtils.lerp(-0.3, -0.62, fallT),
+          );
+          legs[0].rotation.set(T.MathUtils.lerp(-0.25, -0.35, fallT), 0, 0);
+          legs[1].rotation.set(T.MathUtils.lerp(0.2, 0.28, fallT), 0, 0);
+          knees[0].rotation.set(T.MathUtils.lerp(0.5, 0.58, fallT), 0, 0);
+          knees[1].rotation.set(T.MathUtils.lerp(0.35, 0.45, fallT), 0, 0);
+          feet[0].rotation.set(T.MathUtils.lerp(0.35, 0.2, fallT), 0, 0);
+          feet[1].rotation.set(T.MathUtils.lerp(0.35, 0.2, fallT), 0, 0);
+          head.rotation.set(T.MathUtils.lerp(0.08, 0.22, fallT), 0, 0);
         }
       } else if (move === "tripleJump") {
         // SM64 triple jump: conservation-of-angular-momentum forward somersault.
@@ -528,15 +538,17 @@ export function createMotionDriver(role: CharacterRole): {
           body.rotation.x = angle;
           body.rotation.z = 0;
         } else {
-          // Flip complete: upright in mid-air awaiting landing touchdown
+          // Flip complete: accelerating free-fall brace into landing impact.
+          const fallRaw = Math.max(0, Math.min(1, (-(state.vy ?? 0) - 2) / 14));
+          const fallT = fallRaw * fallRaw * (3 - 2 * fallRaw);
           body.position.y = 0;
           body.position.z = 0;
           body.rotation.x = 0;
           body.rotation.z = 0;
-          legs[0].rotation.set(-0.25, 0, 0);
-          legs[1].rotation.set(0.18, 0, 0);
-          knees[0].rotation.set(0.45, 0, 0);
-          knees[1].rotation.set(0.38, 0, 0);
+          legs[0].rotation.set(T.MathUtils.lerp(-0.25, -0.38, fallT), 0, 0);
+          legs[1].rotation.set(T.MathUtils.lerp(0.18, 0.3, fallT), 0, 0);
+          knees[0].rotation.set(T.MathUtils.lerp(0.45, 0.62, fallT), 0, 0);
+          knees[1].rotation.set(T.MathUtils.lerp(0.38, 0.48, fallT), 0, 0);
           feet[0].rotation.set(
             -legs[0].rotation.x - knees[0].rotation.x * 0.9,
             0,
@@ -547,9 +559,17 @@ export function createMotionDriver(role: CharacterRole): {
             0,
             0,
           );
-          arms[0].rotation.set(-0.45, 0, 0.3);
-          arms[1].rotation.set(-0.45, 0, -0.3);
-          head.rotation.set(0.08, 0, 0);
+          arms[0].rotation.set(
+            T.MathUtils.lerp(-0.45, -1.75, fallT),
+            0,
+            T.MathUtils.lerp(0.3, 0.68, fallT),
+          );
+          arms[1].rotation.set(
+            T.MathUtils.lerp(-0.45, -1.75, fallT),
+            0,
+            T.MathUtils.lerp(-0.3, -0.68, fallT),
+          );
+          head.rotation.set(T.MathUtils.lerp(0.08, 0.25, fallT), 0, 0);
         }
       } else if (move === "sideflip") {
         // Super Mario 64 side somersault: acrobatic mid-air cartwheel with

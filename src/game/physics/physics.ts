@@ -99,16 +99,16 @@ const AIR_ACCEL = 22;
 const AIR_DRAG = 3.5;
 const AIR_REVERSE_ACCEL = 44;
 const AIR_CORNER_ACCEL = 40;
-const GRAVITY = 27;
-const RISE_GRAVITY = GRAVITY * 0.78;
-const FALL_GRAVITY = GRAVITY * 1.24;
-const JUMP_CUT_GRAVITY = GRAVITY * 2.75;
-const LONG_JUMP_GRAVITY_SCALE = 0.78;
-const APEX_HANG_REDUCTION = 0.24;
-const APEX_VY_BAND = 2.2;
-const TERMINAL_VY = -22;
-const AIR_VY_DRAG = 0.006;
-const JUMP = 10.0;
+const GRAVITY = 33;
+const RISE_GRAVITY = 29;
+const FALL_GRAVITY = 40;
+const JUMP_CUT_GRAVITY = 82;
+const LONG_JUMP_GRAVITY_SCALE = 0.72;
+const APEX_HANG_REDUCTION = 0.14;
+const APEX_VY_BAND = 1.6;
+const TERMINAL_VY = -25;
+const AIR_VY_DRAG = 0.005;
+const JUMP = 11.8;
 
 export function createPlayer(x = 0, y = 0, z = 0): PlayerState {
   return {
@@ -739,7 +739,7 @@ export function stepPlayer(
       }
       player.runSpeed = newSpeed;
       if (player.jumpBufferTime > 0) {
-        player.vy = 6.2;
+        player.vy = 7.6;
         player.grounded = false;
         player.jumpBufferTime = 0;
         setMove(player, "jump");
@@ -813,7 +813,7 @@ export function stepPlayer(
         player.vx = backDirX * flipSpeed;
         player.vz = backDirZ * flipSpeed;
         player.yaw = Math.atan2(player.vx, player.vz);
-        player.vy = 11.6;
+        player.vy = 13.8;
         player.grounded = false;
         player.airMoveLock = 0.35;
         player.jumpBufferTime = 0;
@@ -920,18 +920,18 @@ export function stepPlayer(
       // SM64 jump progression (n64decomp/sm64 mario.c / mario_actions_airborne.c):
       // Single: 42f + 0.25f * v_fwd | Double: 52f + 0.25f * v_fwd | Triple: 69f (committed)
       // Backflip / Sideflip: 62f (committed) | Long Jump: low arc with reduced gravity.
-      const speedBonus = Math.min(1.1, player.runSpeed * 0.17);
+      const speedBonus = Math.min(1.25, player.runSpeed * 0.19);
       player.vy =
         move === "tripleJump"
-          ? JUMP * 1.38
+          ? JUMP * 1.35
           : move === "backflip"
-            ? 11.6
+            ? 13.8
             : move === "doubleJump"
               ? JUMP * 1.15 + speedBonus * 0.7
               : move === "sideflip"
-                ? 11.6
+                ? 13.8
                 : move === "longJump"
-                  ? 8.1
+                  ? 9.4
                   : JUMP + speedBonus * 0.65;
       if (move === "longJump") {
         const launchSpeed = Math.min(10, Math.max(8.5, player.runSpeed * 1.45));
@@ -974,7 +974,7 @@ export function stepPlayer(
       if (wall) {
         player.vx = wall.x * 6;
         player.vz = wall.z * 6;
-        player.vy = JUMP;
+        player.vy = JUMP * 1.05;
         player.jumpBufferTime = 0;
         player.jumpHoldTime = 0;
         player.wallKickCooldown = 0.3;
@@ -994,14 +994,14 @@ export function stepPlayer(
     // apex hangtime near vy=0, and heavier crisp fall with aerodynamic drag.
     // Releasing jump early on non-acrobatic jumps smoothly increases rising
     // gravity for responsive short-hops without a hard velocity cliff.
-    const fallBlend = 1 / (1 + Math.exp(player.vy * 1.1));
+    const fallBlend = 1 / (1 + Math.exp(player.vy * 1.8));
     const baseGravity =
       RISE_GRAVITY + (FALL_GRAVITY - RISE_GRAVITY) * fallBlend;
     const apexWeight = Math.exp(-((player.vy / APEX_VY_BAND) ** 2));
     const apexFactor = 1 - APEX_HANG_REDUCTION * apexWeight;
     const cutRatio =
       player.vy > 0 && !input.jumpHeld && !isAcrobaticJump
-        ? Math.min(1, player.vy / 4.5)
+        ? Math.min(1, player.vy / 5.5)
         : 0;
     const earlyCut = cutRatio * cutRatio * (3 - 2 * cutRatio);
     const moveGravityScale =

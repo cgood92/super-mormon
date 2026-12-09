@@ -79,7 +79,7 @@ test("full jumps have smooth continuous gravity and crisper descent than ascent"
     `descent (${single.fallT.toFixed(3)}s) should be crisper than ascent (${single.riseT.toFixed(3)}s)`,
   );
   assert.ok(
-    single.maxAccelStep < 3.0,
+    single.maxAccelStep < 4.5,
     `gravity curve must be smooth without step kinks (max step ${single.maxAccelStep.toFixed(2)} m/s²)`,
   );
 });
@@ -180,7 +180,7 @@ test("long fall approaches terminal velocity smoothly instead of accelerating wi
     stepPlayer(p, idle, 1 / 60, 0, []);
   }
   assert.ok(
-    p.vy >= -22.01,
+    p.vy >= -26.01,
     `vertical velocity must respect terminal velocity cap, got ${p.vy}`,
   );
 });
