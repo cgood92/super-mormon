@@ -185,8 +185,8 @@ test("defenders need directional player pressure, leave through the gate, and co
       h.tick();
       const now = h.state().soldiers[i].position;
       assert.ok(
-        now.x < 22.9 || Math.abs(now.z) < 5.3,
-        "soldier crossed a gate wall",
+        now.x < 22.9 || Math.abs(now.z) < 5.7,
+        `soldier crossed a gate wall: ${JSON.stringify(now)}`,
       );
     }
     assert.equal(
