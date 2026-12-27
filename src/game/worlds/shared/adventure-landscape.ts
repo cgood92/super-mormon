@@ -1,6 +1,7 @@
 import * as T from "three";
 import { material } from "../../rendering/art";
 import { markScenery, sceneryBox, terracedRock } from "./scenery";
+import { buildOliveTree, createOliveShrubGeometry } from "./olive-tree";
 import {
   createCharacter,
   type CharacterRole,
@@ -115,6 +116,7 @@ export function adventureLandscape(
   const solid = (shape: Solid, color: number, name: string) =>
     sceneryBox(root, solids, material(color), shape, name);
   const tree = (x: number, z: number, scale = 1) => {
+    if (orchard) return buildOliveTree(root, solids, x, z, scale);
     const trunk = solid(
       { x, z, y: 0, w: 0.8 * scale, h: 4 * scale, d: 0.8 * scale },
       0x76604a,
@@ -167,8 +169,14 @@ export function adventureLandscape(
   // Batched low plants are flexible decoration; taller perimeter trunks remain
   // physical trees. Keep central story routes and task locations open.
   const plants = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 0),
-    material(0x718152),
+    orchard ? createOliveShrubGeometry() : new T.IcosahedronGeometry(1, 0),
+    orchard
+      ? new T.MeshStandardMaterial({
+          color: 0x738454,
+          roughness: 0.94,
+          vertexColors: true,
+        })
+      : material(0x718152),
     90,
   );
   const flowers = new T.InstancedMesh(
@@ -181,7 +189,7 @@ export function adventureLandscape(
     const side = i % 2 ? 1 : -1;
     const x = side * (15 + (i % 9) * 3.5 + Math.sin(i * 4.1) * 2),
       z = -64 + (i % 23) * 5.5;
-    plantTransform.position.set(x, 0.24, z);
+    plantTransform.position.set(x, orchard ? 0 : 0.24, z);
     plantTransform.scale.set(
       0.3 + (i % 4) * 0.09,
       0.26 + (i % 3) * 0.09,
@@ -191,7 +199,7 @@ export function adventureLandscape(
     plantTransform.updateMatrix();
     plants.setMatrixAt(i, plantTransform.matrix);
     if (i < 70) {
-      plantTransform.position.y += 0.24;
+      plantTransform.position.y += orchard ? 0.34 : 0.24;
       plantTransform.scale.setScalar(1);
       plantTransform.updateMatrix();
       flowers.setMatrixAt(i, plantTransform.matrix);
