@@ -577,6 +577,46 @@ canvas {
   display: grid;
   gap: 9px;
 }
+#modal-content {
+  margin-bottom: 18px;
+}
+.auth-form {
+  display: grid;
+  gap: 12px;
+}
+.auth-field {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: #465d51;
+}
+.auth-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid #cbbda0;
+  border-radius: 6px;
+  background: #fffdf7;
+  color: #24352c;
+  font:
+    15px/1.3 system-ui,
+    -apple-system,
+    sans-serif;
+}
+.auth-field input:focus {
+  outline: 2px solid #2e6b52;
+  outline-offset: 1px;
+  border-color: #2e6b52;
+}
+.auth-error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #9b3526;
+}
+.auth-form .primary {
+  width: 100%;
+}
 .modal-card .primary {
   min-height: 46px;
   padding: 13px 19px;

@@ -21,6 +21,13 @@ export interface GameUICallbacks {
   toggleSound(): void;
   invalidate(): void;
   setFullscreenPreference?(wants: boolean): void;
+  isAuthAvailable?(): boolean;
+  isSignedIn?(): boolean;
+  signInWithGoogle?(): Promise<{ cancelled?: boolean }>;
+  signInWithEmail?(email: string, password: string): Promise<void>;
+  createAccountWithEmail?(email: string, password: string): Promise<void>;
+  sendPasswordReset?(email: string): Promise<void>;
+  signOut?(): Promise<void>;
 }
 
 /** Owns game menus, device-specific hints, and controller setup. */
@@ -28,6 +35,7 @@ export class GameUI {
   paused = false;
   modalSince = 0;
   private pauseMenuOpen = false;
+  private modalHasForm = false;
   get isPauseMenuOpen(): boolean {
     return this.pauseMenuOpen;
   }
@@ -111,6 +119,11 @@ export class GameUI {
     buttons: { label: string; run: () => void; secondary?: boolean }[],
   ) {
     el("modal").classList.remove("story-subtitles");
+    const content = el("modal-content");
+    content.replaceChildren();
+    content.hidden = true;
+    this.modalHasForm = false;
+    el("modal-hint").hidden = false;
     this.analytics.flush();
     this.callbacks.invalidate();
     this.paused = true;
@@ -282,10 +295,240 @@ export class GameUI {
           run: () => this.openControllerSetup(() => this.showSettings()),
           secondary: true,
         },
+        ...(this.callbacks.isAuthAvailable?.()
+          ? [
+              this.callbacks.isSignedIn?.()
+                ? {
+                    label: "Sign out",
+                    run: () => void this.handleSignOut(),
+                    secondary: true,
+                  }
+                : {
+                    label: "Sign in",
+                    run: () => this.showSignIn(),
+                    secondary: true,
+                  },
+            ]
+          : []),
         { label: "Back", run: () => this.pause(), secondary: true },
       ],
     );
     this.pauseMenuOpen = true;
+  }
+
+  showSignIn() {
+    this.modal(
+      "SIGN IN",
+      "Continue on another device.",
+      "Sign in to sync completed stories across devices. Playing without an account always works.",
+      [
+        {
+          label: "Continue with Google",
+          run: () => void this.handleGoogleSignIn(),
+        },
+        {
+          label: "Continue with email",
+          run: () => this.showEmailSignIn("signin"),
+          secondary: true,
+        },
+        { label: "Back", run: () => this.showSettings(), secondary: true },
+      ],
+    );
+    this.pauseMenuOpen = true;
+  }
+
+  private async handleGoogleSignIn() {
+    this.paused = true;
+    this.input.reset();
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        /* Browser chrome remains under device control. */
+      }
+    }
+    try {
+      const result = await this.callbacks.signInWithGoogle?.();
+      if (result?.cancelled) {
+        this.showSignIn();
+        return;
+      }
+      this.paused = false;
+      this.pauseMenuOpen = false;
+      this.message("Signed in — progress synced.", 4);
+    } catch (error) {
+      const detail =
+        error instanceof Error
+          ? error.message
+          : "Could not complete sign-in. Please try again.";
+      this.showSignIn();
+      this.message(detail, 5);
+    }
+  }
+
+  showEmailSignIn(
+    mode: "signin" | "signup" | "reset" = "signin",
+    initialEmail = "",
+  ) {
+    const copy = {
+      signin: {
+        title: "Sign in with email.",
+        body: "Enter your email and password to sync completed stories.",
+        submit: "Sign in",
+      },
+      signup: {
+        title: "Create an account.",
+        body: "Use your email and a password of at least 6 characters.",
+        submit: "Create account",
+      },
+      reset: {
+        title: "Reset your password.",
+        body: "Enter your email and we’ll send a password reset link.",
+        submit: "Send reset email",
+      },
+    }[mode];
+
+    this.modal("SIGN IN", copy.title, copy.body, [
+      ...(mode === "signin"
+        ? [
+            {
+              label: "Create an account",
+              run: () => this.showEmailSignIn("signup", emailInput.value),
+              secondary: true,
+            },
+            {
+              label: "Forgot password?",
+              run: () => this.showEmailSignIn("reset", emailInput.value),
+              secondary: true,
+            },
+          ]
+        : [
+            {
+              label: "Back to sign in",
+              run: () => this.showEmailSignIn("signin", emailInput.value),
+              secondary: true,
+            },
+          ]),
+      { label: "Back", run: () => this.showSignIn(), secondary: true },
+    ]);
+    this.pauseMenuOpen = true;
+    this.modalHasForm = true;
+    el("modal-hint").hidden = true;
+
+    const form = document.createElement("form");
+    form.className = "auth-form";
+    form.noValidate = true;
+
+    const emailLabel = document.createElement("label");
+    emailLabel.className = "auth-field";
+    emailLabel.textContent = "Email";
+    const emailInput = document.createElement("input");
+    emailInput.type = "email";
+    emailInput.required = true;
+    emailInput.autocomplete = "email";
+    emailInput.value = initialEmail;
+    emailLabel.append(emailInput);
+    form.append(emailLabel);
+
+    let passwordInput: HTMLInputElement | null = null;
+    if (mode !== "reset") {
+      const passwordLabel = document.createElement("label");
+      passwordLabel.className = "auth-field";
+      passwordLabel.textContent = "Password";
+      passwordInput = document.createElement("input");
+      passwordInput.type = "password";
+      passwordInput.required = true;
+      passwordInput.minLength = 6;
+      passwordInput.autocomplete =
+        mode === "signup" ? "new-password" : "current-password";
+      passwordLabel.append(passwordInput);
+      form.append(passwordLabel);
+    }
+
+    const errorEl = document.createElement("p");
+    errorEl.className = "auth-error";
+    errorEl.hidden = true;
+    form.append(errorEl);
+
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.className = "primary";
+    submit.textContent = copy.submit;
+    form.append(submit);
+
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const email = emailInput.value.trim();
+      const password = passwordInput?.value ?? "";
+      if (!email || !email.includes("@")) {
+        errorEl.textContent = "Please enter a valid email address.";
+        errorEl.hidden = false;
+        emailInput.focus();
+        return;
+      }
+      if (mode !== "reset" && password.length < 6) {
+        errorEl.textContent = "Choose a password with at least 6 characters.";
+        errorEl.hidden = false;
+        passwordInput?.focus();
+        return;
+      }
+      errorEl.hidden = true;
+      submit.disabled = true;
+      submit.textContent = "Please wait…";
+      try {
+        if (mode === "signin") {
+          await this.callbacks.signInWithEmail?.(email, password);
+          el("modal").hidden = true;
+          this.paused = false;
+          this.pauseMenuOpen = false;
+          this.modalHasForm = false;
+          this.input.reset();
+          this.message("Signed in — progress synced.", 4);
+        } else if (mode === "signup") {
+          await this.callbacks.createAccountWithEmail?.(email, password);
+          el("modal").hidden = true;
+          this.paused = false;
+          this.pauseMenuOpen = false;
+          this.modalHasForm = false;
+          this.input.reset();
+          this.message("Account created — progress synced.", 4);
+        } else {
+          await this.callbacks.sendPasswordReset?.(email);
+          this.showEmailSignIn("signin", email);
+          this.message("Password reset email sent.", 5);
+        }
+      } catch (error) {
+        errorEl.textContent =
+          error instanceof Error
+            ? error.message
+            : "Could not complete sign-in. Please try again.";
+        errorEl.hidden = false;
+        submit.disabled = false;
+        submit.textContent = copy.submit;
+      }
+    };
+
+    const content = el("modal-content");
+    content.replaceChildren(form);
+    content.hidden = false;
+    setTimeout(() => {
+      if (!el("modal").hidden) emailInput.focus();
+    }, 30);
+  }
+
+  private async handleSignOut() {
+    this.paused = true;
+    this.input.reset();
+    try {
+      await this.callbacks.signOut?.();
+      this.paused = false;
+      this.pauseMenuOpen = false;
+      this.message("Signed out.", 3);
+    } catch {
+      this.paused = false;
+      this.pauseMenuOpen = false;
+      this.message("Signed out on this device.", 3);
+    }
   }
 
   showGraphics() {
@@ -449,6 +692,7 @@ export class GameUI {
   }
 
   navigateMenu(state: Pick<InputState, "y" | "jump" | "interact">, dt: number) {
+    if (this.modalHasForm) return;
     if (performance.now() - this.modalSince > 300) {
       const index = this.menuNavigation.update(state.y, dt);
       if (index !== null) {

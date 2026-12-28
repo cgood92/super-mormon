@@ -95,6 +95,12 @@ export class Input {
     const key = event as KeyboardEvent;
     this.lastTouch = false;
     if (
+      typeof Element !== "undefined" &&
+      key.target instanceof Element &&
+      key.target.closest("input, textarea, select")
+    )
+      return;
+    if (
       (key.code === "Space" || key.code === "Enter") &&
       typeof Element !== "undefined" &&
       key.target instanceof Element &&

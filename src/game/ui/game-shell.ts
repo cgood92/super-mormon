@@ -12,7 +12,7 @@ export function mountGameShell(): HTMLDivElement {
 <div class="orientation-hint">↻ Best played with your phone sideways</div><div id="curtain"></div>
 <div id="caught-overlay" class="caught-overlay" aria-live="assertive" aria-atomic="true" hidden><div class="caught-wipe"></div><div class="caught-card"><span class="caught-symbol" aria-hidden="true">↺</span><strong id="caught-heading">Caught!</strong><span id="caught-detail">Let’s try again.</span></div></div>
 <section id="title-screen" class="screen splash-screen" aria-label="Super Mormon"><div class="splash-logo">SUPER<br><em>MORMON</em></div></section>
-<section id="modal" class="screen modal-screen" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><span class="eyebrow" id="modal-kicker"></span><h2 id="modal-title"></h2><p id="modal-body"></p><div id="modal-hint" class="modal-hint"></div><div id="modal-buttons"></div></div></section>
+<section id="modal" class="screen modal-screen" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><span class="eyebrow" id="modal-kicker"></span><h2 id="modal-title"></h2><p id="modal-body"></p><div id="modal-content" hidden></div><div id="modal-hint" class="modal-hint"></div><div id="modal-buttons"></div></div></section>
 <section id="load-error" class="screen modal-screen" hidden><div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="load-error-title"><h2 id="load-error-title">The gallery could not load.</h2><p>Check your connection and try again. If it still won’t load, refresh the page and try again.</p><div><button class="primary" id="load-retry">Try again</button></div></div></section>`;
 
   return app;
