@@ -25,7 +25,7 @@ type AnalyticsEvent = {
     : [name: Name, params: EventPayloads[Name]];
 }[keyof EventPayloads];
 export type AnalyticsTransport = (name: string, params: Params) => void;
-const GAME_URL = "https://cgood92.github.io/super-mormon/";
+const GAME_URL = "https://supermormon.clintgoodman.com/";
 
 /** Development, copies of the build, tools and all query-based testing stay silent. */
 export function analyticsAllowed(
@@ -37,8 +37,8 @@ export function analyticsAllowed(
   try {
     const url = new URL(href);
     return (
-      url.origin === "https://cgood92.github.io" &&
-      ["/super-mormon/", "/super-mormon/index.html"].includes(url.pathname) &&
+      url.origin === "https://supermormon.clintgoodman.com" &&
+      ["/", "/index.html"].includes(url.pathname) &&
       !url.search &&
       !url.hash
     );
