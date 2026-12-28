@@ -1,0 +1,24 @@
+{
+  "auth": {
+    "providers": {
+      "anonymous": false,
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Super Mormon",
+        "supportEmail": "clintgoodman27@gmail.com",
+        "authorizedRedirectUris": [
+          "https://super-mormon.firebaseapp.com/__/auth/handler",
+          "https://cgood92.github.io",
+          "https://supermormon.clintgoodman.com",
+          "http://localhost:5173"
+        ]
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "location": "nam5",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}
