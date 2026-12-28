@@ -15,17 +15,17 @@ import {
 import { createPlayer } from "../physics/physics";
 
 test("analytics requires production at the exact game entry and excludes developer sessions", () => {
-  const live = "https://cgood92.github.io/super-mormon/";
+  const live = "https://supermormon.clintgoodman.com/";
   assert.equal(analyticsAllowed(true, live, "G-TEST123"), true);
   for (const url of [
     "http://localhost:5173/",
-    "https://example.com/super-mormon/",
+    "https://example.com/",
     live + "tools/cast/index.html",
     live + "?scene=broken-bow",
     live + "?performance",
     live + "?playtest",
     live + "?anything=private",
-    "https://cgood92.github.io/another/",
+    "https://supermormon.clintgoodman.com/another/",
   ])
     assert.equal(analyticsAllowed(true, url, "G-TEST123"), false, url);
   assert.equal(analyticsAllowed(false, live, "G-TEST123"), false);
