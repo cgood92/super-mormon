@@ -1,7 +1,14 @@
 import * as T from "three";
 import { adventureLandscape, withinTask } from "../shared/adventure-landscape";
-import { material } from "../../rendering/art";
 import { markScenery } from "../shared/scenery";
+import {
+  createGraftTie,
+  createOliveMulchMound,
+  createOliveShoot,
+  createTaperedBranchGeometry,
+  oliveTrunkRadiusAt,
+  type OliveTreeRefs,
+} from "../shared/olive-tree";
 import type { Point, WorldData } from "../../runtime/worlds";
 
 /** Jacob retells Zenos's allegory; this is a symbolic garden, not a literal historical journey. */
@@ -20,7 +27,7 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
   const poorer = land.tree(0, -42, 1);
   const choice = land.tree(32, -20, 1.2);
   for (const tree of [poor, poorer, choice]) {
-    tree.crown.scale.setScalar(0.45);
+    tree.crown.scale.setScalar(0.55);
     tree.fruit.visible = false;
   }
   mother.fruit.visible = false;
@@ -55,31 +62,67 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
     0xc6b992,
     "Second garden terrace",
   );
-  const green = material(0x8ca55b),
-    brown = material(0x756047),
-    gold = material(0xe5d48a);
+  const woodMat = new T.MeshStandardMaterial({
+      color: 0x74624e,
+      roughness: 0.94,
+    }),
+    deadWoodMat = new T.MeshStandardMaterial({
+      color: 0x6b5d4d,
+      roughness: 0.97,
+    }),
+    leafMat = new T.MeshStandardMaterial({
+      color: 0x829c5a,
+      roughness: 0.88,
+      vertexColors: true,
+    }),
+    wildLeafMat = new T.MeshStandardMaterial({
+      color: 0x678550,
+      roughness: 0.88,
+      vertexColors: true,
+    }),
+    raffiaMat = new T.MeshStandardMaterial({
+      color: 0xdfc97c,
+      roughness: 0.82,
+    });
   const grafts = new T.Group();
   grafts.name = "Grafted branches";
   root.add(grafts);
-  const branch = (x: number, z: number) => {
-    const mesh = new T.Mesh(new T.CylinderGeometry(0.08, 0.12, 1.3, 6), brown);
-    mesh.rotation.z = -0.75;
-    mesh.position.set(x + 0.65, 3.2, z);
-    grafts.add(mesh);
-    const leaf = new T.Mesh(new T.IcosahedronGeometry(0.5, 0), green);
-    leaf.position.set(x + 1.15, 3.8, z);
-    grafts.add(leaf);
-    const tie = new T.Mesh(new T.TorusGeometry(0.14, 0.04, 4, 8), gold);
-    tie.rotation.y = Math.PI / 2;
-    tie.position.set(x + 0.4, 3, z);
-    grafts.add(tie);
-    grafts.children.slice(-3).forEach((object) =>
-      markScenery(object, {
-        kind: "decoration",
-        reason:
-          "Small graft above head height attached to an existing solid trunk.",
-      }),
-    );
+  const attachGraft = (
+    tree: OliveTreeRefs,
+    scale: number,
+    angle: number,
+    height: number,
+    isWild = false,
+  ) => {
+    const tx = tree.trunk.position.x;
+    const tz = tree.trunk.position.z;
+    const r = oliveTrunkRadiusAt(height, scale);
+    const holder = new T.Group();
+    holder.name = "Grafted branch union";
+    holder.position.set(tx, height, tz);
+    // Rotate so local +X points outward at `angle` in the XZ plane.
+    holder.rotation.y = -angle;
+    const shoot = createOliveShoot({
+      length: 1.05 * scale,
+      rBase: 0.068 * scale,
+      rTip: 0.022 * scale,
+      arch: 0.62,
+      spread: 0.14,
+      leafPairs: 4,
+      leafScale: Math.min(1.12, 0.92 * scale + 0.08),
+      woodMat,
+      leafMat: isWild ? wildLeafMat : leafMat,
+      fork: true,
+      name: "Grafted scion shoot",
+    });
+    // Start inside the bark so the graft never floats away from the trunk.
+    shoot.position.set(r * 0.52, 0, 0);
+    holder.add(shoot);
+    const tie = createGraftTie(0.082 * scale, raffiaMat, "Raffia graft tie");
+    tie.position.set(r * 1.02, 0.08 * scale, 0);
+    tie.rotation.z = 0.28;
+    holder.add(tie);
+    grafts.add(holder);
   };
   // Color the existing floor itself: no overlapping soil disks or extra floor owners.
   const groundPositions = land.ground.geometry.getAttribute("position");
@@ -104,93 +147,152 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
   }
   groundColors.needsUpdate = true;
   mother.crown.name = "Sparse decaying mother canopy";
-  mother.crown.scale.set(0.7, 0.65, 0.75);
+  mother.crown.scale.set(0.84, 0.72, 0.86);
   mother.crown.children.forEach((object) => {
-    if (object instanceof T.Mesh && object !== mother.fruit)
-      (object.material as T.MeshStandardMaterial).color.setHex(0x78684a);
+    if (object instanceof T.Mesh && object.name === "High olive canopy")
+      (object.material as T.MeshStandardMaterial).color.setHex(0x847454);
   });
   const decay = new T.Group();
   decay.name = "Bare dying upper branches";
   root.add(decay);
-  for (let i = 0; i < 5; i++) {
-    const limb = new T.Mesh(new T.CylinderGeometry(0.08, 0.15, 2.8, 6), brown);
-    limb.position.set(
-      Math.sin(i * 2) * 1.2,
-      6.2 + i * 0.15,
-      18 + Math.cos(i * 2),
+  // Dead limbs grow out of the mother trunk fork and arch skyward with weathered forks.
+  const decaySpecs = [
+    { angle: 1.9, y: 3.9, len: 3.0, lift: 2.35 },
+    { angle: 0.95, y: 4.05, len: 2.8, lift: 2.2 },
+    { angle: 3.15, y: 4.1, len: 3.1, lift: 2.5 },
+    { angle: 4.45, y: 4.0, len: 2.9, lift: 2.3 },
+    { angle: 5.7, y: 3.95, len: 2.75, lift: 2.1 },
+  ];
+  for (let i = 0; i < decaySpecs.length; i++) {
+    const spec = decaySpecs[i];
+    const limbGroup = new T.Group();
+    limbGroup.name = `Dead upper branch ${i + 1}`;
+    limbGroup.position.set(0, spec.y, 18);
+    limbGroup.rotation.y = -spec.angle;
+    const pts = [
+      new T.Vector3(0.08, -0.15, 0),
+      new T.Vector3(spec.len * 0.36, spec.lift * 0.38, i % 2 ? 0.18 : -0.16),
+      new T.Vector3(spec.len * 0.72, spec.lift * 0.78, i % 2 ? -0.1 : 0.14),
+      new T.Vector3(spec.len, spec.lift, 0.04),
+    ];
+    const main = new T.Mesh(
+      createTaperedBranchGeometry(pts, 0.14, 0.025, 9, 6),
+      deadWoodMat,
     );
-    limb.rotation.z = Math.sin(i * 2) * 0.8;
-    decay.add(limb);
-    markScenery(limb, {
-      kind: "decoration",
-      reason:
-        "Visible dead branch above standing height; solid mother trunk owns support.",
-    });
-  }
-  const rootCare = new T.Group();
-  rootCare.name = "Moist mulch around nourished roots";
-  root.add(rootCare);
-  rootCare.visible = false;
-  for (let i = 0; i < 10; i++) {
-    const mulch = new T.Mesh(new T.IcosahedronGeometry(0.3, 0), brown);
-    mulch.scale.set(1, 0.25, 1);
-    mulch.position.set(
-      Math.sin(i * 2.4) * 1.25,
-      0.08,
-      18 + Math.cos(i * 2.4) * 1.25,
+    main.castShadow = true;
+    limbGroup.add(main);
+    const curve = new T.CatmullRomCurve3(pts);
+    const forkStart = curve.getPoint(0.5);
+    const forkEnd = forkStart
+      .clone()
+      .add(new T.Vector3(0.65, 0.85, i % 2 ? -0.45 : 0.45));
+    const twig = new T.Mesh(
+      createTaperedBranchGeometry([forkStart, forkEnd], 0.072, 0.018, 5, 5),
+      deadWoodMat,
     );
-    rootCare.add(mulch);
-    markScenery(mulch, {
-      kind: "decoration",
-      reason:
-        "Soft low mulch on the existing ground, not a separate walking surface.",
-    });
-  }
-  const twigGeometry = new T.CylinderGeometry(0.045, 0.075, 1.2, 6),
-    leafGeometry = new T.IcosahedronGeometry(0.25, 0);
-  const makeTwig = (name: string) => {
-    const group = new T.Group();
-    group.name = name;
-    const wood = new T.Mesh(twigGeometry, brown);
-    wood.position.y = 0.4;
-    wood.rotation.z = 0.35;
-    const leaf = new T.Mesh(leafGeometry, green);
-    leaf.position.set(-0.22, 0.9, 0);
-    group.add(wood, leaf);
-    for (const mesh of [wood, leaf])
-      markScenery(mesh, {
+    twig.castShadow = true;
+    limbGroup.add(twig);
+    limbGroup.children.forEach((child) =>
+      markScenery(child, {
         kind: "decoration",
         reason:
-          "Small visible collectible branch, attached to tree or hand socket; no environment support.",
-      });
-    return group;
+          "Deadwood branch anchored inside the mother trunk fork above standing height.",
+      }),
+    );
+    decay.add(limbGroup);
+  }
+  const rootCare = createOliveMulchMound(0.45, 2.05, 0.24);
+  rootCare.position.set(0, 0, 18);
+  root.add(rootCare);
+  rootCare.visible = false;
+  const makeAttachedShoot = (
+    tree: OliveTreeRefs,
+    scale: number,
+    angle: number,
+    height: number,
+    name: string,
+    isWild = false,
+  ) => {
+    const holder = new T.Group();
+    holder.name = name;
+    holder.position.set(tree.trunk.position.x, height, tree.trunk.position.z);
+    holder.rotation.y = -angle;
+    const r = oliveTrunkRadiusAt(height, scale);
+    const shoot = createOliveShoot({
+      length: 0.92 * scale,
+      rBase: 0.056 * scale,
+      rTip: 0.018 * scale,
+      arch: 0.65,
+      spread: 0.12,
+      leafPairs: 4,
+      leafScale: 0.92,
+      woodMat,
+      leafMat: isWild ? wildLeafMat : leafMat,
+      fork: true,
+      name: `${name} sprig`,
+    });
+    shoot.position.set(r * 0.52, 0, 0);
+    holder.add(shoot);
+    return holder;
   };
-  const wildBranch = makeTwig("Visible wild branch to collect");
-  wildBranch.position.set(-23.4, 2.1, 17);
-  wildBranch.rotation.y = Math.PI;
+  const wildBranch = makeAttachedShoot(
+    wild,
+    1,
+    0.72,
+    2.05,
+    "Visible wild branch to collect",
+    true,
+  );
   root.add(wildBranch);
   const young = new T.Group();
   young.name = "Three young tender natural branches";
-  young.position.set(0, 2.7, 18);
   root.add(young);
   young.visible = false;
-  for (let i = 0; i < 3; i++) {
-    const twig = makeTwig("Tender branch");
-    twig.position.set((i - 1) * 0.65, Math.abs(i - 1) * 0.3, 0.7);
-    young.add(twig);
+  const tenderSpecs = [
+    { angle: 1.05, y: 2.38 },
+    { angle: 1.62, y: 2.68 },
+    { angle: 2.18, y: 2.3 },
+  ];
+  for (let i = 0; i < tenderSpecs.length; i++) {
+    young.add(
+      makeAttachedShoot(
+        mother,
+        1.35,
+        tenderSpecs[i].angle,
+        tenderSpecs[i].y,
+        `Tender branch ${i + 1}`,
+      ),
+    );
   }
-  const naturalBranch = makeTwig("Visible natural branch to gather back");
-  naturalBranch.position.set(-29.4, 2, -20);
-  naturalBranch.rotation.y = Math.PI;
+  const naturalBranch = makeAttachedShoot(
+    poor,
+    1,
+    1.45,
+    1.9,
+    "Visible natural branch to gather back",
+  );
   root.add(naturalBranch);
   const carried = new T.Group();
   carried.name = "Hand-held olive branches";
   root.add(carried);
   carried.visible = false;
   for (let i = 0; i < 3; i++) {
-    const twig = makeTwig(`Carried branch ${i + 1}`);
-    twig.position.set((i - 1) * 0.15, 0, 0);
-    twig.rotation.z = (i - 1) * 0.22;
+    const twig = createOliveShoot({
+      length: 0.62,
+      rBase: 0.024,
+      rTip: 0.01,
+      arch: 0.28,
+      spread: (i - 1) * 0.14,
+      leafPairs: 4,
+      leafScale: 0.78,
+      woodMat,
+      leafMat,
+      fork: false,
+      name: `Carried branch ${i + 1}`,
+    });
+    // Orient each slender cutting upward and slightly outward like a neat bundle.
+    twig.rotation.set((i - 1) * 0.16, (i - 1) * 0.28, 1.05 + (i - 1) * 0.16);
+    twig.position.set(0, -0.02 + i * 0.01, (i - 1) * 0.03);
     carried.add(twig);
   }
   let branchCount = 0,
@@ -219,8 +321,8 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
     for (const tree of [mother, poor, poorer, choice]) {
       tree.crown.scale.setScalar(1);
       tree.crown.children.forEach((object) => {
-        if (object instanceof T.Mesh && object !== tree.fruit)
-          (object.material as T.MeshStandardMaterial).color.setHex(0x788d55);
+        if (object instanceof T.Mesh && object.name === "High olive canopy")
+          (object.material as T.MeshStandardMaterial).color.setHex(0x7b9259);
       });
     }
   };
@@ -298,7 +400,7 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
       action: "Graft beside the mother trunk",
       ref: "Jacob 5:9–11",
       run: () => {
-        branch(0, 18);
+        attachGraft(mother, 1.35, 0.72, 2.65, true);
         branchCount = 0;
       },
     },
@@ -320,8 +422,8 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
       action: "Plant a branch in poor ground",
       ref: "Jacob 5:20–22",
       run: () => {
-        poor.crown.scale.setScalar(0.7);
-        branch(-30, -20);
+        poor.crown.scale.setScalar(0.76);
+        attachGraft(poor, 1, 0.55, 2.25);
         branchCount--;
       },
     },
@@ -332,8 +434,8 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
       action: "Plant a branch in still poorer ground",
       ref: "Jacob 5:23",
       run: () => {
-        poorer.crown.scale.setScalar(0.7);
-        branch(0, -42);
+        poorer.crown.scale.setScalar(0.76);
+        attachGraft(poorer, 1, 0.72, 2.25);
         branchCount--;
       },
     },
@@ -344,8 +446,8 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
       action: "Plant the last branch in choice ground",
       ref: "Jacob 5:24–25",
       run: () => {
-        choice.crown.scale.setScalar(0.7);
-        branch(32, -20);
+        choice.crown.scale.setScalar(0.76);
+        attachGraft(choice, 1.2, 0.78, 2.65);
         branchCount--;
       },
     },
@@ -396,7 +498,7 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
       action: "Regraft the natural branch beside the trunk",
       ref: "Jacob 5:52–60",
       run: () => {
-        branch(-0.5, 18);
+        attachGraft(mother, 1.35, 2.38, 2.92);
         branchCount = 0;
       },
     },
@@ -461,8 +563,8 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
       if (hooks.attachEquipment) {
         hooks.attachEquipment("rightHand", carried);
         attached = true;
-        carried.position.set(0, -0.05, 0);
-        carried.rotation.set(0, 0, -0.25);
+        carried.position.set(0.02, -0.02, 0.04);
+        carried.rotation.set(0.18, 0.4, -0.18);
       }
       hooks.toast(
         "Walk up to the servant. Press {action} once for each gardening action.",
