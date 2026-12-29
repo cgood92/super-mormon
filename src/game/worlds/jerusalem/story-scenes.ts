@@ -502,7 +502,6 @@ export function createStoryScene(
         checkpoint = copyPoint(story.gate);
         checkpoint.z += 4;
         hooks.checkpoint(checkpoint);
-        hooks.toast("You and your brothers escaped the city. Reach the cave.");
       }
       if (
         id === "night" &&
@@ -512,7 +511,6 @@ export function createStoryScene(
       ) {
         passedGate = true;
         marker();
-        hooks.toast("The city gate is behind you. Find your brothers outside.");
       }
       const arrivedWithRecords =
         id === "night" &&
@@ -561,9 +559,6 @@ export function createStoryScene(
                 yaw: 0,
               };
               hooks.checkpoint(checkpoint);
-              hooks.toast(
-                "Laban seized your treasure! His guards are pursuing you — escape!",
-              );
             },
           );
         } else if (caveNear) {
@@ -615,7 +610,6 @@ export function createStoryScene(
         ) {
           plates.group.visible = true;
           advance("escape");
-          hooks.toast("You have the brass plates. Lead Zoram out of the city.");
         } else if (
           phase === "escape" &&
           passedGate &&

@@ -277,9 +277,10 @@ export function buildEtherRefuge(scene: T.Scene): WorldData {
                 !observed.has(String(x))
               ) {
                 observed.add(String(x));
-                hooks.toast(
-                  "From the distant lookout Ether observes sorrowful events. Return by the moonlit ruins to preserve the account.",
-                );
+                if (observed.size === 1)
+                  hooks.toast(
+                    "From the distant lookout Ether observes sorrowful events. Return by the moonlit ruins to preserve the account.",
+                  );
               }
             for (const [id, x, z, text] of [
               [

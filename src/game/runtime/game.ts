@@ -12,7 +12,7 @@ import {
 import { recordExplorationEntry } from "./exploration";
 import { GameplayAnalytics, browserAnalytics } from "./analytics";
 import { StoryPresentation } from "../ui/story-presentation";
-import { chapterLabel, entryMessage } from "./scene-copy";
+import { chapterLabel } from "./scene-copy";
 import { createPlayer } from "../physics/physics";
 import { Input } from "../controls/input";
 import { createCharacter } from "../characters/character";
@@ -470,12 +470,6 @@ export class Game {
       this.setWantsFullscreen(true);
       void this.ui.requestFullScreen();
     }
-    this.ui.message(
-      this.session.worldId === "hub"
-        ? "Run toward a painting, then press {jump}. {pause} → Moves for practice."
-        : (this.session.world.initialObjective ?? this.session.world.subtitle),
-      6,
-    );
   };
 
   private load = async (id: WorldId) => {
@@ -565,16 +559,6 @@ export class Game {
     el("curtain").classList.remove("closed");
     this.discoveries.updateCollectionHud();
     this.gameplay.updateObjective();
-    if (
-      this.started &&
-      id !== "palace" &&
-      id !== "house" &&
-      id !== "trade" &&
-      id !== "streets" &&
-      id !== "night" &&
-      id !== "tree"
-    )
-      this.ui.message(entryMessage(id, this.session.world, this.completed), 4);
     if (this.started && !document.hidden) {
       this.checkFullscreenResume();
     }

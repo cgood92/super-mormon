@@ -109,13 +109,13 @@ export class Gameplay {
     const text =
       this.session.storyObjective ||
       (this.discoveries.practiceVisible
-        ? "Movement Studio · Learn at your own pace."
+        ? ""
         : this.session.worldId === "hub"
           ? conferenceLocation(this.session.player).name !== "Story Gallery"
             ? conferenceLocation(this.session.player).hint
             : nextStory(this.completed)
-              ? `Next: ${STORY_TITLES[nextStory(this.completed)!]} · {jump} into the painting.`
-              : "All stories complete · {jump} into any painting to replay."
+              ? `Next: ${STORY_TITLES[nextStory(this.completed)!]}`
+              : ""
           : this.session.worldId === "streets"
             ? "Help Lehi reach his home safely."
             : this.session.worldId === "house"
@@ -662,10 +662,6 @@ export class Gameplay {
             this.analytics.activity("organ");
             this.organSeated = true;
             this.ui.input.reset();
-            this.ui.message(
-              "We Thank Thee, O God, for a Prophet · {action} to stand up",
-              5,
-            );
           } catch {
             this.ui.message("Organ audio is unavailable in this browser.", 3);
           }
@@ -691,11 +687,6 @@ export class Gameplay {
             : `${p.title} · {jump} into the painting`;
         if (canJumpIntoPainting(this.session.player, p)) {
           if (canEnter(p.id, this.completed)) this.hooks.warp(p.id);
-          else
-            this.ui.message(
-              `Finish ${STORY_TITLES[prior!]} to unlock ${p.title}.`,
-              3,
-            );
           return null;
         }
       }
@@ -723,10 +714,6 @@ export class Gameplay {
             this.session.collected.add(t.id);
             mesh.visible = false;
             this.hooks.sound("collect");
-            this.ui.message(
-              `${t.name} · ${this.session.collected.size} / 5`,
-              2,
-            );
             this.discoveries.updateCollectionHud();
             this.updateObjective();
             break;
@@ -929,14 +916,11 @@ export class Gameplay {
       prompt = "{action} throw · {crouch} + {action} set down";
     else if (!prompt && loose) {
       prompt = "Supply bundle · {action} pick up";
-      if (
-        state.interact &&
-        pickUp(loose, this.session.player, this.session.world.solids)
-      )
-        this.ui.message("{action} throws · {crouch} + {action} sets down", 2.5);
+      if (state.interact)
+        pickUp(loose, this.session.player, this.session.world.solids);
     }
     if (!prompt && this.session.player.move === "climb")
-      prompt = "{up} / {down} to climb · {jump} away · {crouch} to drop";
+      prompt = "{up} / {down} climb · {jump} off";
     this.discoveries.updatePracticeLesson();
     this.ui.setPrompt(prompt);
     this.ui.expireMessages(this.time);

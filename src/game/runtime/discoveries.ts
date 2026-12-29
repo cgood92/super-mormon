@@ -188,12 +188,8 @@ export class Discoveries {
         mesh.visible = false;
         this.hooks.sound("collect");
         this.updateCollectionHud();
-        this.ui.message(
-          this.bonusCollected.size === this.session.world.tokens!.length
-            ? "Every discovery token found!"
-            : `Discovery token · ${this.bonusCollected.size} / ${this.session.world.tokens!.length}`,
-          2,
-        );
+        if (this.bonusCollected.size === this.session.world.tokens!.length)
+          this.ui.message("Every discovery token found!", 2);
       }
     }
     if (

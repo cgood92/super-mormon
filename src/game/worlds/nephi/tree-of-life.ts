@@ -1293,17 +1293,15 @@ export function createTreeOfLifeScene(
         phase = "fruit";
         save(p(data.tree.x, data.tree.z + 3));
         hooks.setMarker(data.fruit);
-        hooks.toast("The darkness gives way. The tree stands before you.");
       }
       let prompt = "";
       if (
         !dialogOpen &&
         (phase === "rod" || phase === "journey") &&
-        route.distance < 3
+        route.distance < 3 &&
+        !holdingRod
       ) {
-        prompt = holdingRod
-          ? "Hold {action} to stay attached to the iron rod"
-          : "Hold {action} to grasp the iron rod";
+        prompt = "Hold {action} to grasp the iron rod";
       }
       if (
         !dialogOpen &&

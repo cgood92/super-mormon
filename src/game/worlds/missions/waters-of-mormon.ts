@@ -403,9 +403,6 @@ export function buildWatersOfMormon(scene: T.Scene): WorldData {
       "Leave King Noah’s city unseen. Watch the spies’ turning heads.",
     adventure(hooks) {
       hooks.setAvatar("convert");
-      hooks.toast(
-        "Spies see only where their heads look. Wait behind walls, then cross as they turn away.",
-      );
       return {
         snapshot: () => ({
           phase: ended
@@ -475,13 +472,9 @@ export function buildWatersOfMormon(scene: T.Scene): WorldData {
           }
           if (player.z > 45 && stage === 0) {
             stage = 1;
-            hooks.toast(
-              "The city is behind you. Follow the wooded outer edge.",
-            );
           }
           if (player.z > 67 && stage === 1) {
             stage = 2;
-            hooks.toast("Search the thicket for a fountain of pure water.");
           }
           if (player.z > 91 && stage === 2) stage = 3;
           const close = near(player, { x: 0, y: 0, z: 98 }, 3.6);

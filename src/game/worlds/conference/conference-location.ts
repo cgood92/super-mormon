@@ -3,7 +3,7 @@ export function conferenceLocation(p: { x: number; y: number; z: number }) {
   if (p.y >= 35.5)
     return {
       name: "Roof Gardens",
-      hint: "Explore the gardens, fountains and mountain views.",
+      hint: "",
     };
   if (Math.abs(p.x) < 66 && p.z < 0)
     return {
@@ -11,7 +11,7 @@ export function conferenceLocation(p: { x: number; y: number; z: number }) {
       hint: "",
     };
   if (p.y < 3 && p.x >= -87 && p.x <= -69 && p.z >= 4 && p.z <= 39)
-    return { name: "Movement Studio", hint: "Practice at your own pace." };
+    return { name: "Movement Studio", hint: "" };
   if (p.y < 3 && Math.abs(p.x) < 26 && p.z >= 14)
     return {
       name: "Story Gallery",

@@ -126,9 +126,6 @@ export function createSamuelAdventure(
 ): AdventureRuntime {
   const { root, audience } = scene;
   hooks.setAvatar("samuel");
-  hooks.toast(
-    "Helaman 13 · Climb the outside ledges. On the wall, press action to call the city to repentance.",
-  );
 
   const projectiles = [makeProjectile(root, 0), makeProjectile(root, 1)];
   const shield = new T.Mesh(
@@ -340,7 +337,7 @@ export function createSamuelAdventure(
       lastPlayer = player;
       const dt = T.MathUtils.clamp(rawDt, 0, 0.1);
       if (phase === "done")
-        return { objective: "Samuel has departed", prompt: "Journey complete" };
+        return { objective: "Samuel has departed", prompt: "" };
       if (phase === "climb") {
         if (
           onWall(player) &&
@@ -351,7 +348,7 @@ export function createSamuelAdventure(
         else
           return {
             objective: "Climb the outside ledges to the top of the city wall",
-            prompt: "Jump and climb toward the wall",
+            prompt: "",
           };
       }
       if (phase === "preaching") {
@@ -359,7 +356,7 @@ export function createSamuelAdventure(
           if (player.y < SAMUEL_WALL.top - 1.5) resetOnWall(player);
           return {
             objective: "Stand on the wall and call the city to repentance",
-            prompt: "Return to the wall top",
+            prompt: "",
           };
         }
         if (input.interact && !pending) {
@@ -386,9 +383,7 @@ export function createSamuelAdventure(
         }
         return {
           objective: "Call the city to repentance from the wall",
-          prompt: pending
-            ? "Samuel speaks"
-            : "{action} · Call the city to repentance",
+          prompt: pending ? "" : "{action} · Call the city to repentance",
         };
       }
       if (phase === "endure") {
@@ -396,7 +391,7 @@ export function createSamuelAdventure(
           if (player.y < SAMUEL_WALL.top - 1.5) resetOnWall(player);
           return {
             objective: `Remain on the wall · ${Math.ceil(PREACH_SECONDS - elapsed)} seconds`,
-            prompt: "Return to the wall top",
+            prompt: "",
           };
         }
         elapsed = Math.min(PREACH_SECONDS, elapsed + dt);
@@ -412,19 +407,13 @@ export function createSamuelAdventure(
           phase = "escape";
           leftWall = true;
           projectiles.forEach(clearProjectile);
-          hooks.toast(
-            "Samuel has finished his message. Jump down outside the wall and leave the city.",
-          );
         }
         return {
           objective:
             phase === "escape"
               ? "Jump down outside the wall and leave the city"
               : `Remain on the wall · ${Math.ceil(PREACH_SECONDS - elapsed)} seconds`,
-          prompt:
-            phase === "escape"
-              ? "Jump down toward the outside path"
-              : "Keep moving to avoid the marked lanes",
+          prompt: "",
         };
       }
       if (phase === "escape") {
@@ -450,15 +439,10 @@ export function createSamuelAdventure(
             phase === "done"
               ? "Samuel has departed"
               : "Jump down outside the wall",
-          prompt:
-            phase === "done"
-              ? "Journey complete"
-              : descended
-                ? "Land on the outside ground"
-                : "Jump down outside the wall",
+          prompt: "",
         };
       }
-      return { objective: "Samuel has departed", prompt: "Journey complete" };
+      return { objective: "Samuel has departed", prompt: "" };
     },
     dispose() {
       if (disposed) return;

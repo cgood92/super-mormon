@@ -337,9 +337,6 @@ export function buildGidRescue(scene: T.Scene): WorldData {
     ],
     adventure(hooks) {
       hooks.setAvatar("lamanite-laman");
-      hooks.toast(
-        "Meet Moroni, then bring wine to the guards. Later, carry two bundles into the city in silence.",
-      );
       const dialog = (
         ref: string,
         title: string,
@@ -449,9 +446,6 @@ export function buildGidRescue(scene: T.Scene): WorldData {
               if (delivered === 1) {
                 stage = 5;
                 cache.visible = true;
-                hooks.toast(
-                  "They have the arms. Jump back over the wall for the second bundle.",
-                );
               } else beginDawn(player, hooks.viewAspect?.() ?? 16 / 9);
             }
           }
@@ -481,9 +475,6 @@ export function buildGidRescue(scene: T.Scene): WorldData {
                 r.group.rotation.z = 0;
                 r.group.position.y = 0;
               });
-              hooks.toast(
-                "The gate is open. Lead everyone outside, then speak to the Lamanite captain.",
-              );
             }
           }
           if (stage === 8) {
@@ -603,9 +594,6 @@ export function buildGidRescue(scene: T.Scene): WorldData {
                 bundle.rotation.set(0, 0, 0);
                 hooks.attachEquipment?.("rightHand", bundle);
                 stage++;
-                hooks.toast(
-                  "Jump into the city. Once on the ground inside, drop the arms anywhere; prisoners will collect them.",
-                );
               } else if (stage === 8 && walkers.every((w) => w.body.z < 21))
                 dialog(
                   "Alma 55:22–24",
@@ -635,7 +623,7 @@ export function buildGidRescue(scene: T.Scene): WorldData {
               !dropping &&
               collecting === undefined &&
               (canDrop || (!deliverStage && close && stage !== 7))
-                ? `{action} · ${canDrop ? "Drop arms on the ground" : stage === 8 ? (walkers.every((w) => w.body.z < 21) ? "Receive the captain's surrender" : "Wait for the prisoners to follow you out") : objectives[stage]}`
+                ? `{action} · ${canDrop ? "Drop arms on the ground" : stage === 8 ? (walkers.every((w) => w.body.z < 21) ? "Receive the captain's surrender" : "Wait for the prisoners to follow you out") : (["Speak with Moroni", "Give wine to guards", "Report to Moroni", "Pick up arms", "", "Pick up arms"][stage] ?? "Interact")}`
                 : "",
             carrying,
           };

@@ -556,7 +556,7 @@ export function buildVoyage(scene: T.Scene): WorldData {
             rope.visible = secondRope.visible = openingTime > 1.2;
             return {
               objective: "Laman and Lemuel bind Nephi to the mast",
-              prompt: "The storm grows",
+              prompt: "",
             };
           }
           if (phase === "brothers")
@@ -690,7 +690,7 @@ export function buildVoyage(scene: T.Scene): WorldData {
             });
             return {
               objective: "Stay on the boat",
-              prompt: "Stay on the boat",
+              prompt: "",
             };
           }
           if (phase === "brothers") {
@@ -726,9 +726,6 @@ export function buildVoyage(scene: T.Scene): WorldData {
               prompt = "{action} · Follow its direction";
               if (input.interact) {
                 phase = "helm";
-                hooks.toast(
-                  "The Liahona works again. Take the ship wheel at the stern.",
-                );
               }
             }
           } else if (phase === "helm") {
@@ -746,9 +743,6 @@ export function buildVoyage(scene: T.Scene): WorldData {
                   }
                 });
                 gate.visible = true;
-                hooks.toast(
-                  "Steer left and right. Follow the pale blue markers toward the distant shore. Leave room for the whole ship between the islands.",
-                );
               }
             }
           } else if (phase === "steer") {
@@ -780,7 +774,10 @@ export function buildVoyage(scene: T.Scene): WorldData {
               (checkpoint.z - boatZ) / (checkpoint.z - channel.z),
             );
             objective = `Sail toward the distant shore · ${Math.min(99, Math.floor((-boatZ / 752) * 100))}%`;
-            prompt = "Steer left / right · guide the bow through open water";
+            prompt =
+              steeringTime < 4
+                ? "{move} Steer · guide the bow through open water"
+                : "";
             if (!failed && crossing && Math.abs(boatX - channel.x) <= 18) {
               checkpoint = { x: boatX, z: boatZ };
               gateIndex++;
@@ -804,7 +801,7 @@ export function buildVoyage(scene: T.Scene): WorldData {
             }
           } else {
             objective = "The promised shore lies ahead.";
-            prompt = "Journey complete";
+            prompt = "";
           }
           return { objective, prompt };
         },

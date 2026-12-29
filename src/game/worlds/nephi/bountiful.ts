@@ -1065,7 +1065,7 @@ export function buildBountiful(scene: T.Scene): WorldData {
                   "His brothers refuse to help. Go and hear them.",
                   "oppose",
                 );
-              } else hooks.toast("Metal worked. Strike again.");
+              }
             } else if (phase === "oppose")
               say(
                 "Remember the Lord",
@@ -1094,9 +1094,6 @@ export function buildBountiful(scene: T.Scene): WorldData {
                   Object.assign(treeSolids[trees], { y: 0, h: 0.65, d: 6 });
                   strikes = 0;
                   fallen = true;
-                  hooks.toast(
-                    "Tree felled. Pick up the timber and leave the axe here.",
-                  );
                 }
               }
             } else if (phase === "timber" && carrying && aligned) {
@@ -1134,7 +1131,6 @@ export function buildBountiful(scene: T.Scene): WorldData {
               }
               count++;
               carrying = false;
-              hooks.toast(`Timber secured • ${count}/4`);
               if (count === 4) {
                 ship.group.visible = true;
                 scaffolding.visible = false;
@@ -1176,9 +1172,6 @@ export function buildBountiful(scene: T.Scene): WorldData {
                   cut: true,
                 };
                 ensureMovieActors();
-                hooks.toast(
-                  "The ship is completed. The family prepares to depart.",
-                );
               }
             }
           }

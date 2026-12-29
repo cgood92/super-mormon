@@ -235,7 +235,6 @@ export function buildMissionaryNeighborhood(scene: T.Scene): WorldData {
           );
           if (game.won && !announced) {
             announced = true;
-            hooks.toast("All sixteen houses blue! Neighborhood challenge won.");
           }
           if (game.won && input.interact) {
             game = createContest();
@@ -247,8 +246,8 @@ export function buildMissionaryNeighborhood(scene: T.Scene): WorldData {
           return {
             objective: game.won
               ? "You won! All 16 houses are blue. Explore, retry, or return to the gallery."
-              : `${count} / 16 houses blue · Visit front doors. Jehovah’s Witness visitors turn houses red; blue lasts at least 28 seconds.`,
-            prompt: game.won ? "Play the neighborhood again" : "",
+              : `${count} / 16 houses blue · Visit front doors`,
+            prompt: game.won ? "{action} · Play the neighborhood again" : "",
           };
         },
         snapshot: () => ({
