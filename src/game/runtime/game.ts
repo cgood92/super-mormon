@@ -38,6 +38,8 @@ import { Discoveries } from "./discoveries";
 import { Gameplay } from "./gameplay";
 import { CheckpointRecovery } from "./checkpoint-recovery";
 import { UpdateChecker } from "./update-checker";
+import { readFirebaseConfig } from "./cloud-config";
+import { CloudSync } from "./cloud-sync";
 
 function parseSlowMoScale(search: string): number | null {
   try {
@@ -72,6 +74,12 @@ export class Game {
   private readonly session = new WorldSession();
   private readonly testScene = sceneEntry(location.search);
   private readonly completed = this.readProgress();
+  private readonly cloudSync = new CloudSync({
+    config: readFirebaseConfig(),
+    enabled: !this.testScene,
+    getCompleted: () => this.completed,
+    applyCompleted: (next) => this.applySyncedProgress(next),
+  });
   private readonly slowMoDevScale =
     typeof location !== "undefined" ? parseSlowMoScale(location.search) : null;
   private timeScale = this.slowMoDevScale ?? 1.0;
@@ -99,6 +107,15 @@ export class Game {
     setFullscreenPreference: (wants) => {
       this.setWantsFullscreen(wants);
     },
+    isAuthAvailable: () => this.cloudSync.available,
+    isSignedIn: () => this.cloudSync.signedIn,
+    signInWithGoogle: () => this.cloudSync.signInWithGoogle(),
+    signInWithEmail: (email, password) =>
+      this.cloudSync.signInWithEmail(email, password),
+    createAccountWithEmail: (email, password) =>
+      this.cloudSync.createAccountWithEmail(email, password),
+    sendPasswordReset: (email) => this.cloudSync.sendPasswordReset(email),
+    signOut: () => this.cloudSync.signOut(),
     invalidate: () => {
       this.view.renderDirty = true;
     },
@@ -183,6 +200,7 @@ export class Game {
     this.view.resize();
     this.ui.refreshControlHints();
     this.updateChecker.start();
+    this.cloudSync.init();
     void this.load(this.testScene ?? "hub");
     document.addEventListener("keydown", (e) => {
       if (
@@ -276,7 +294,7 @@ export class Game {
     }
   }
 
-  private saveProgress = () => {
+  private writeLocalProgress() {
     if (this.testScene) return;
     try {
       localStorage.setItem(
@@ -286,7 +304,36 @@ export class Game {
     } catch {
       /* optional */
     }
+  }
+
+  private saveProgress = () => {
+    this.writeLocalProgress();
+    void this.cloudSync.pushLocalProgress();
   };
+
+  private applySyncedProgress(next: readonly StoryId[]) {
+    const changed =
+      next.length !== this.completed.size ||
+      next.some((id) => !this.completed.has(id));
+    if (!changed) return;
+
+    this.completed.clear();
+    for (const id of next) this.completed.add(id);
+    this.writeLocalProgress();
+    el("seal-count").textContent =
+      `Stories ${this.completed.size} / ${STORY_ORDER.length}`;
+
+    if (!this.session.world || this.transition) return;
+    if (this.session.worldId === "hub") {
+      void this.load("hub");
+    } else if (
+      isStoryId(this.session.worldId) &&
+      this.session.worldId !== this.testScene &&
+      !canEnter(this.session.worldId, this.completed)
+    ) {
+      void this.load("hub");
+    }
+  }
 
   private sound = (kind: SoundKind) => {
     if (!this.soundOn || this.session.worldId === "tree") return;

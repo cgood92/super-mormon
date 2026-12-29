@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://cgood92.github.io/super-mormon/sitemap.xml
+Sitemap: https://supermormon.clintgoodman.com/sitemap.xml

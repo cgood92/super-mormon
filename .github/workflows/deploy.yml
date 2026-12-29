@@ -32,8 +32,14 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_BASE_PATH: /super-mormon/
+          VITE_BASE_PATH: /
           VITE_GA_MEASUREMENT_ID: G-Y0M4GM5HMT
+          VITE_FIREBASE_API_KEY: AIzaSyA_8GJ99ABsvrt-DWUjzo4FdgHOymFXJbY
+          VITE_FIREBASE_AUTH_DOMAIN: super-mormon.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: super-mormon
+          VITE_FIREBASE_APP_ID: 1:474256463332:web:5c47990dcf870f781523f1
+          VITE_FIREBASE_STORAGE_BUCKET: super-mormon.firebasestorage.app
+          VITE_FIREBASE_MESSAGING_SENDER_ID: 474256463332
       # Only this run's reviewed main build can feed the privileged job below.
       - name: Upload trusted build
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

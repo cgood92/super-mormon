@@ -12,6 +12,7 @@
     "format:check": "prettier --check src scripts tools public/manual.html public/manual.css index.html roster.html variety.html README.md AGENTS.md vite.config.ts tsconfig.json package.json"
   },
   "dependencies": {
+    "firebase": "^13.5.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
