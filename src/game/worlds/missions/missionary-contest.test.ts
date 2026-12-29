@@ -33,13 +33,13 @@ test("normal movement can tag every door, win against visitors, retry, and colli
   assert.deepEqual(sceneryCollisionErrors(scene, world.solids), []);
   const p = createPlayer(world.spawn.x, 0, world.spawn.z);
   const idle = { interact: false, interactHeld: false, x: 0, y: 0 };
-  let wins = 0;
+  let toasts = 0;
   const runtime = world.adventure!({
     setAvatar() {},
     complete() {},
     dialog() {},
     toast() {
-      wins++;
+      toasts++;
     },
   });
   const tick = (x = 0, z = 0) => {
@@ -65,7 +65,11 @@ test("normal movement can tag every door, win against visitors, retry, and colli
   walk(-36, 38);
   walk(-36, -18);
   walk(-27, -18);
-  for (let pass = 0; pass < 3 && wins === 0; pass++) {
+  for (
+    let pass = 0;
+    pass < 3 && !(runtime.snapshot() as { won: boolean }).won;
+    pass++
+  ) {
     for (let i = 0; i < 16; i++) {
       const door = HOUSE_DOORS[i];
       if (i === 0 && pass > 0) {
@@ -83,11 +87,11 @@ test("normal movement can tag every door, win against visitors, retry, and colli
     }
   }
   assert.equal(
-    wins,
-    1,
+    (runtime.snapshot() as { won: boolean }).won,
+    true,
     "An ordinary running route wins against the live visitors",
   );
-  assert.equal((runtime.snapshot() as { won: boolean }).won, true);
+  assert.equal(toasts, 0, "no duplicate win toast");
   runtime.update(1 / 60, p, { ...idle, interact: true });
   assert.equal((runtime.snapshot() as { won: boolean }).won, false);
   // Walk straight into a front wall: the building must block the player.

@@ -499,9 +499,6 @@ export function buildTitleOfLiberty(scene: T.Scene): WorldData {
       hooks.attachEquipment?.("rightHand", banner);
       banner.position.set(0, 0, 0);
       banner.rotation.set(0, 0, 0);
-      hooks.toast(
-        "Alma 46 · Explore an imagined Zarahemla. The rooftop routes and temporary custody court are invented staging.",
-      );
       let cinematicCamera:
         { position: T.Vector3; focus: T.Vector3; cut: boolean } | undefined;
       let plannedBeat = -1;
@@ -578,9 +575,6 @@ export function buildTitleOfLiberty(scene: T.Scene): WorldData {
             coatVisible = elapsed < 2;
             if (elapsed >= 10) {
               phase = "roofs";
-              hooks.toast(
-                "Climb any two different rooftops. Hold action on each roof to wave the torn coat.",
-              );
             }
           } else if (phase === "roofs") {
             const roof = roofSites.findIndex(
@@ -590,9 +584,6 @@ export function buildTitleOfLiberty(scene: T.Scene): WorldData {
             if (signal >= 1.5) {
               roofs.add(roof);
               signal = 0;
-              hooks.toast(
-                "The people see the title of liberty and begin to gather.",
-              );
               if (roofs.size === 2) phase = "tower";
             }
           } else if (
@@ -601,9 +592,6 @@ export function buildTitleOfLiberty(scene: T.Scene): WorldData {
             withinTask(player, tower, 4)
           ) {
             phase = "gather";
-            hooks.toast(
-              "The armed volunteers are climbing to gather around Moroni. Wait as they arrive at the high standard.",
-            );
           } else if (
             phase === "gather" &&
             volunteers.every((v) => v.cursor >= v.path.length)
@@ -619,15 +607,9 @@ export function buildTitleOfLiberty(scene: T.Scene): WorldData {
               v.cursor = 0;
             });
             trail.length = 0;
-            hooks.toast(
-              "The army has gathered around the standard. Lead them down the switchback stairs and out to the wilderness camp.",
-            );
           } else if (phase === "lead" && withinTask(player, camp, 8)) {
             phase = "ending";
             elapsed = 0;
-            hooks.toast(
-              "Alma 46:29–33 · Amalickiah escapes with a few followers. The others surrender and are brought back to Zarahemla.",
-            );
           } else if (phase === "ending") {
             elapsed += delta;
             if (
@@ -739,19 +721,11 @@ export function buildTitleOfLiberty(scene: T.Scene): WorldData {
                           : "The people covenant to maintain peace and liberty";
           let prompt = "";
           if (phase === "prayer") {
-            prompt = nearPrayer
-              ? "{action} · Pray"
-              : "Follow the beacon to the prayer court";
+            prompt = nearPrayer ? "{action} · Pray" : "";
           } else if (phase === "roofs") {
             prompt = onAnyRoof ? "Hold {action} to wave the banner" : "";
           } else if (phase === "tower") {
-            prompt = nearTower
-              ? "{action} · Wave the banner"
-              : "Follow the beacon up the switchback stairs";
-          } else if (phase === "lead") {
-            prompt = "Explore toward the back-left camp";
-          } else if (phase === "done") {
-            prompt = "Journey complete";
+            prompt = nearTower ? "{action} · Wave the banner" : "";
           }
           return {
             objective,

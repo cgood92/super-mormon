@@ -5,7 +5,7 @@ import { isStoryId, type StoryId } from "./progression";
 import type { WorldData, WorldId } from "./worlds";
 
 export const EXPLORATION_NOTICE =
-  "Explore.  This level has not been built out yet.  Come back later.";
+  "Explore. This level has not been built out yet. Come back later.";
 
 const explorationRoles: Partial<Record<WorldId, CharacterRole>> = {
   "peace-city": "peace-builder",

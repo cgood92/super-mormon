@@ -358,9 +358,6 @@ export function buildPromisedLand(scene: T.Scene): WorldData {
     },
     adventure(hooks) {
       hooks.setAvatar("nephi");
-      hooks.toast(
-        "Lehi is walking inland. Explore the shore and look for him. This scene condenses years; his final walk is imagined.",
-      );
       return {
         snapshot: () => ({
           phase,
@@ -384,9 +381,6 @@ export function buildPromisedLand(scene: T.Scene): WorldData {
             following = true;
             trail.push({ x: player.x, y: player.y, z: player.z });
             land.update(0, settlement);
-            hooks.toast(
-              "Lead the families through the valleys to the blue beacon.",
-            );
           }
           const arrived =
             phase === "journey" && withinTask(player, settlement, 5);

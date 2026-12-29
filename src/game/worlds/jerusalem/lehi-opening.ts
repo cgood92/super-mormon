@@ -89,7 +89,6 @@ export function createLehiOpening(
     elapsed = 15;
     camera = undefined;
     player.yaw = -Math.PI / 2;
-    hooks.toast(objectives[3]);
     removePointerListener();
   };
 

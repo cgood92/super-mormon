@@ -246,9 +246,6 @@ export function buildMoroniFarewell(scene: T.Scene): WorldData {
                 opened = true;
                 bridge.position.x = 18;
                 bridgeShape.x = 18;
-                hooks.toast(
-                  "The timber rests across both banks. Carry the plates over its broad surface.",
-                );
               }
             }
             if (
@@ -314,9 +311,6 @@ export function buildMoroniFarewell(scene: T.Scene): WorldData {
               scene.background = new T.Color(0xf2d9aa);
               scene.fog = new T.Fog(0xf2d9aa, 85, 180);
               hooks.complete();
-              hooks.toast(
-                "A new dawn. Remember mercy; come unto Christ. Explore freely, return to the gallery, or replay any story.",
-              );
             }
             for (const [id, x, y, z, text] of [
               [

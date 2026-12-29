@@ -538,9 +538,6 @@ export function buildAmmonFlocks(scene: T.Scene): WorldData {
               phase = "scatter";
               scatterTime = 0;
               flock.forEach((a, i) => scatterStarts[i].copy(a.position));
-              hooks.toast(
-                "At the waters of Sebus, men approach the drinking flock…",
-              );
             }
           }
           if (phase === "scatter") {
@@ -633,9 +630,6 @@ export function buildAmmonFlocks(scene: T.Scene): WorldData {
             if (scatterTime >= 8.5) {
               phase = "recover";
               flock.forEach((a) => (a.settled = false));
-              hooks.toast(
-                "Gather the scattered strays. Each animal stays gathered once it reaches the water.",
-              );
             }
           }
           if (phase === "recover" && flock.every((a) => a.settled)) {
@@ -651,9 +645,6 @@ export function buildAmmonFlocks(scene: T.Scene): WorldData {
               s.trail.length = 0;
             });
             lastTrailPoint = undefined;
-            hooks.toast(
-              "The servants hold the flock safely. Face the robbers; hold {action} to spin and cast.",
-            );
           }
           flock.forEach((a) => {
             a.indicator.visible = phase === "recover" && !a.settled;
@@ -815,9 +806,6 @@ export function buildAmmonFlocks(scene: T.Scene): WorldData {
               const r = raiders.find((r) => r.id === hit.targetId);
               if (r) {
                 r.defeated = true;
-                hooks.toast(
-                  "A Lamanite robber is slain by Ammon’s sling. The servants keep the flock safe.",
-                );
               }
             }
           }
@@ -827,7 +815,6 @@ export function buildAmmonFlocks(scene: T.Scene): WorldData {
             phase = "return";
             flock.forEach((a) => (a.settled = false));
             aiming = false;
-            hooks.toast("The flock is safe. Return the flock to the king.");
           }
           sling.group.visible =
             phase === "protect" && (aiming || spin.pendingRelease);
@@ -904,7 +891,7 @@ export function buildAmmonFlocks(scene: T.Scene): WorldData {
                       : "Ammon served faithfully";
           if (!prompt)
             prompt =
-              phase === "drive" || phase === "recover" || phase === "return"
+              phase === "drive" && time < 6
                 ? "Walk behind animals to guide them; circle around strays"
                 : "";
           return { objective, prompt, aiming, draw: slingCharge(spin) };

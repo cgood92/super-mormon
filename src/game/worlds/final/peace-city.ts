@@ -418,9 +418,6 @@ export function buildPeaceCity(scene: T.Scene): WorldData {
             else if (crossStage === 2 && player.x > 2.2) {
               crossed = true;
               crossStage = 3;
-              hooks.toast(
-                "The restored span carries our shared supplies. Bring the seeds to the storehouse.",
-              );
             }
           }
           let prompt = "";
@@ -430,7 +427,6 @@ export function buildPeaceCity(scene: T.Scene): WorldData {
               prompt = `Carry shaped timber ${i + 1}`;
               if (input.interact) {
                 carrying = i;
-                hooks.toast("Fit the timber at the west bridge abutment.");
               }
             }
           } else if (
@@ -444,11 +440,6 @@ export function buildPeaceCity(scene: T.Scene): WorldData {
               solids.push(decks[carrying].shape);
               assembled++;
               carrying = undefined;
-              hooks.toast(
-                assembled === 2
-                  ? "The bridge is ready. Collect the shared seeds, then walk across it."
-                  : "First deck fitted. The second shaped timber waits in the southern workshop.",
-              );
             }
           } else if (
             assembled === 2 &&

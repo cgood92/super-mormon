@@ -738,7 +738,7 @@ export function buildTeancumNight(scene: T.Scene): WorldData {
             objective: objectives[stage],
             prompt:
               actionable && close && !pending && !finished
-                ? `{action} · ${stage === 3 ? "Use javelin · Amalickiah" : objectives[stage]}`
+                ? `{action} · ${stage === 3 ? "Use javelin · Amalickiah" : "Alert the guards"}`
                 : "",
           };
         },

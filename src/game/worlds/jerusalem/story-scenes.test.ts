@@ -223,7 +223,6 @@ test("four treasure parcels follow their carriers, then stay seized by Laban", (
   assert.ok(
     seized.every((item) => Math.abs(item.z - world.story!.laban.z) < 2),
   );
-  assert.ok(events.toasts.some((toast) => toast.includes("seized")));
   player.x = 20;
   mission.update(0.1, player, { interact: false });
   assert.deepEqual((mission.snapshot() as typeof state).treasure, seized);

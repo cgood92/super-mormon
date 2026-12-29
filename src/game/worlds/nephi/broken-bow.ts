@@ -671,7 +671,6 @@ export function buildBrokenBow(scene: T.Scene): WorldData {
               if (a && !a.taken) {
                 a.taken = true;
                 food++;
-                hooks.toast(`Food secured for the family • ${food}/3`);
                 if (food === 3) {
                   phase = "return";
                   aiming = false;
@@ -803,9 +802,11 @@ export function buildBrokenBow(scene: T.Scene): WorldData {
             Math.abs(player.y) < 1;
           if (optionalNear) prompt = "{action} · Speak with Lemuel";
           if (phase === "hunt" || phase === "practice") {
-            prompt = aiming
-              ? `Hold {action} to draw; release to fire • {move} aims • ${Math.round(charge * 100)}%`
-              : "Hold {action} to aim and draw; release to fire";
+            if (phase === "practice") {
+              prompt = aiming
+                ? "Release {action} to fire • {move} aims"
+                : "Hold {action} to aim and draw; release to fire";
+            }
             if (input.jump || input.crouch) {
               aiming = false;
               charge = 0;
@@ -853,7 +854,6 @@ export function buildBrokenBow(scene: T.Scene): WorldData {
                     arrow.active = false;
                     arrow = undefined;
                     arrowModel.visible = false;
-                    hooks.toast("The steel bow snaps in Nephi's hand.");
                   }
                 }
               }
@@ -882,16 +882,10 @@ export function buildBrokenBow(scene: T.Scene): WorldData {
             if (phase === "wood") {
               branchMesh.visible = false;
               phase = "arrow";
-              hooks.toast(
-                "A flexible piece of wood. Now find a straight stick.",
-              );
             } else if (phase === "arrow") {
               stickMesh.visible = false;
               phase = "counsel";
               hooks.attachEquipment?.("leftHand", bow.group);
-              hooks.toast(
-                "Nephi shapes the wooden bow and straight-stick arrow. Ask Lehi for counsel.",
-              );
             } else if (phase === "counsel")
               say(
                 "Where shall I go?",

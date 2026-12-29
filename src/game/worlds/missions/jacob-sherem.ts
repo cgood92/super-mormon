@@ -193,7 +193,7 @@ export function buildJacobSherem(scene: T.Scene): WorldData {
     name: "Jacob and Sherem",
     subtitle: "Find a voice in the city • Jacob 7 • Imagined settlement",
     initialObjective:
-      "Find Sherem among the people in the city and its outskirts.",
+      "Find Sherem (plum mantle) among the people in the city and its outskirts.",
     spawn: { x: 14, y: 0, z: -84, yaw: 0 },
     solids,
     actorParent: root,
@@ -209,9 +209,6 @@ export function buildJacobSherem(scene: T.Scene): WorldData {
     },
     adventure(hooks) {
       hooks.setAvatar("jacob");
-      hooks.toast(
-        "Pass the temple and explore the city. Find Sherem: a traveling speaker in a plum-colored mantle. Speak beside him when you recognize him.",
-      );
       return {
         snapshot: () => ({
           phase,
@@ -232,7 +229,6 @@ export function buildJacobSherem(scene: T.Scene): WorldData {
             sheremBody.h = 0.5;
             if (fallTime === 1) {
               phase = "epilogue";
-              hooks.toast(closingCaption);
             }
           }
           if (phase === "epilogue") {
@@ -284,7 +280,7 @@ export function buildJacobSherem(scene: T.Scene): WorldData {
                 : phase === "done"
                   ? "Peace restored"
                   : phase === "search"
-                    ? "Find Sherem among the people in the city and its outskirts."
+                    ? "Find Sherem (plum mantle) among the people in the city and its outskirts."
                     : "Witness Jacob's encounter with Sherem",
             prompt:
               phase === "search" && close ? "{action} · Speak with Sherem" : "",

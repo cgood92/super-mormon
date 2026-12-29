@@ -19,7 +19,7 @@ const worlds = [
   "moroni-farewell",
 ] as const;
 const notice =
-  "Explore.  This level has not been built out yet.  Come back later.";
+  "Explore. This level has not been built out yet. Come back later.";
 
 for (const id of worlds) {
   test(`${id} allows exploration without objectives, interactions or scripted events`, async () => {

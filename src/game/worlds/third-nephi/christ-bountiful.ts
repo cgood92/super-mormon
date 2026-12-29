@@ -247,9 +247,6 @@ export function buildChristBountiful(scene: T.Scene): WorldData {
                     "Later in His ministry, Jesus invited the people to bring those who were afflicted, and He healed them. He blessed the children and prayed for the people (3 Nephi 17). These sacred moments are remembered here, not earned through errands.",
                     () => {
                       witnessed = true;
-                      hooks.toast(
-                        "Explore freely. A neighbor in the northeast garden would welcome company on the walk home.",
-                      );
                     },
                   );
                 },
@@ -260,9 +257,6 @@ export function buildChristBountiful(scene: T.Scene): WorldData {
                 : "Offer to walk home together";
               if (input.interact && !following) {
                 following = true;
-                hooks.toast(
-                  "Keep your neighbor nearby. Use the wide outer garden path east of the raised beds.",
-                );
               }
             }
             if (following && !escorted) {

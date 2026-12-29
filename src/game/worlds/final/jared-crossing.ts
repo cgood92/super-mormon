@@ -205,9 +205,6 @@ export function buildJaredCrossing(scene: T.Scene): WorldData {
         missedWindows = 0;
       const discoveries = new Set<string>();
       hooks.setAvatar("jared");
-      hooks.toast(
-        "344 days are condensed here. Wind drives the vessels; this cutaway interior and care tasks are imagined. Two stones light this vessel continually.",
-      );
       const phase = () =>
         elapsed % 18 < 9 ? "calm" : elapsed % 18 < 12 ? "warning" : "submerged";
       const runtime: AdventureRuntime = {
@@ -249,9 +246,6 @@ export function buildJaredCrossing(scene: T.Scene): WorldData {
                 carrying = "";
                 supply.position.set(7, 0.6, 8);
                 rope.scale.y = 5;
-                hooks.toast(
-                  "The basket is lashed firmly. It stays secure through the storm.",
-                );
               }
             } else if (
               secured &&
@@ -271,9 +265,6 @@ export function buildJaredCrossing(scene: T.Scene): WorldData {
                 carrying = "";
                 fodder.position.set(-5.7, 0.8, -9);
                 trough.scale.y = 1.4;
-                hooks.toast(
-                  "The animals have feed within their sheltered pen.",
-                );
               }
             }
             if (near(p, CROSSING_TARGETS.vent, 2)) {

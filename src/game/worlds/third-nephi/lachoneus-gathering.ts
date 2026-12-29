@@ -299,15 +299,11 @@ export function buildLachoneusGathering(scene: T.Scene): WorldData {
             if (withinTask(escort, depot, 5) && withinTask(child, depot, 5)) {
               sheltered = true;
               following = false;
-              hooks.toast("The family has reached the refuge.");
             }
           }
           if (carrying !== undefined && withinTask(player, depot, 3.5)) {
             delivered.add(carrying);
             carrying = undefined;
-            hooks.toast(
-              `${delivered.size} of 3 provision loads safely stored.`,
-            );
           }
           let prompt = "";
           const source = supplies.findIndex(
@@ -317,11 +313,8 @@ export function buildLachoneusGathering(scene: T.Scene): WorldData {
             prompt = `Carry ${supplies[source].name}`;
             if (input.interact) {
               carrying = source;
-              hooks.toast("Carry this load to the granary inside the refuge.");
             }
-          } else if (carrying !== undefined)
-            prompt = "Bring your load to the refuge granary";
-          else {
+          } else if (carrying === undefined) {
             const person = people.find((p) => withinTask(player, p));
             if (person) {
               prompt = `Talk with ${person.name}`;

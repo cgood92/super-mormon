@@ -302,9 +302,6 @@ export function buildMormonRecords(scene: T.Scene): WorldData {
               if (input.interact) {
                 carrying = true;
                 checkpoint = { x: 0, y: 6, z: -19 };
-                hooks.toast(
-                  "Records secured in the carrier. The carrier needs both hands: use the broad stairs rather than the ladder.",
-                );
               }
             }
             if (carrying && near(player, PLACES.lower, 5))

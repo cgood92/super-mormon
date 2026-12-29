@@ -464,9 +464,19 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
         carried.position.set(0, -0.05, 0);
         carried.rotation.set(0, 0, -0.25);
       }
-      hooks.toast(
-        "Walk up to the servant. Press {action} once for each gardening action.",
-      );
+      const promptVerb: Record<string, string> = {
+        prune: "Prune tree",
+        nourish: "Nourish roots",
+        wild: "Take wild branch",
+        graft: "Graft branch",
+        tender: "Take tender branches",
+        plantA: "Plant branch",
+        plantB: "Plant branch",
+        plantC: "Plant branch",
+        returnBranch: "Collect branch",
+        regraft: "Regraft branch",
+        helpers: "Call servants",
+      };
       const finish = () => {
         advance();
         if (ended) {
@@ -521,7 +531,7 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
           if (ended)
             return {
               objective: "Joy in the harvest",
-              prompt: "Journey complete",
+              prompt: "",
               carrying: false,
             };
           if (montage) {
@@ -535,7 +545,7 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
                 montage?.kind === "harvest"
                   ? "Good fruit returns throughout the vineyard"
                   : "Inspect the three distant plantings",
-              prompt: "Watching the garden",
+              prompt: "",
               carrying: false,
             };
           }
@@ -571,14 +581,15 @@ export function buildOliveVineyard(scene: T.Scene): WorldData {
                 },
               );
             else {
-              hooks.toast(`${task.action} · ${task.ref}`);
               finish();
             }
           }
           return {
             objective: ended ? "Joy in the harvest" : tasks[index].action,
             prompt:
-              close && !pending ? `{action} · ${tasks[index].action}` : "",
+              close && !pending
+                ? `{action} · ${promptVerb[tasks[index].id] ?? "Speak with servant"}`
+                : "",
             carrying: branchCount > 0,
           };
         },

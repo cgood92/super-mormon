@@ -55,12 +55,15 @@ test("search follows moving Sherem, with no beacon or intermediate chores", () =
     "repeated action cannot duplicate the encounter",
   );
   next!();
-  for (let i = 0; i < 90; i++) runtime.update(1 / 60, p, idle);
+  let epilogueObjective = "";
+  for (let i = 0; i < 90; i++)
+    epilogueObjective = runtime.update(1 / 60, p, idle).objective;
   assert.ok(Math.abs(actor.rotation.z) > 1.5);
   assert.equal(texts.length, 1, "fall never opens another mandatory dialog");
-  assert.match(captions.at(-1)!, /many days/);
-  assert.match(captions.at(-1)!, /next day/);
-  assert.match(captions.at(-1)!, /died/);
+  assert.match(epilogueObjective, /many days/);
+  assert.match(epilogueObjective, /next day/);
+  assert.match(epilogueObjective, /died/);
+  assert.equal(captions.length, 0, "no duplicate closing toast");
   assert.equal(done, 0, "leave time to read the automatic closing caption");
   for (let i = 0; i < 600; i++) runtime.update(1 / 60, p, idle);
   assert.equal(done, 1);

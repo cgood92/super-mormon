@@ -891,9 +891,6 @@ export function buildLehontiMountain(scene: T.Scene): WorldData {
                 vz: 0,
                 grounded: true,
               });
-              hooks.toast(
-                "Run! Follow the blue trail and warn Lehonti before the messenger reaches his summit camp.",
-              );
             }
             return {
               objective:
@@ -932,7 +929,7 @@ export function buildLehontiMountain(scene: T.Scene): WorldData {
               hooks.complete();
               return {
                 objective: "Lehonti's story remembered",
-                prompt: "Journey complete",
+                prompt: "",
               };
             }
             return {
@@ -948,7 +945,7 @@ export function buildLehontiMountain(scene: T.Scene): WorldData {
           if (phase === "done")
             return {
               objective: "Lehonti's story remembered",
-              prompt: "Journey complete",
+              prompt: "",
             };
           if (phase === "race" && !pending) {
             const delta = Math.min(0.1, Math.max(0, dt));
@@ -1029,14 +1026,12 @@ export function buildLehontiMountain(scene: T.Scene): WorldData {
             }
             return {
               objective: `Race ${race + 1}/3: climb the mountain to warn Lehonti (${Math.max(0, Math.ceil((segmentLength - runnerProgress) * 5))} m)`,
-              prompt: reached
-                ? "Lehonti hears your warning"
-                : `Messenger race · ${Math.ceil(time)} s`,
+              prompt: "",
             };
           }
           return {
             objective: "Lehonti's story remembered",
-            prompt: "Journey complete",
+            prompt: "",
           };
         },
         dispose() {

@@ -262,9 +262,6 @@ export function buildNephihah(scene: T.Scene): WorldData {
     },
     adventure(hooks) {
       hooks.setAvatar("moroni");
-      hooks.toast(
-        "Alma 62:18–29 · Hop up the projecting stones to scout. The city and climbing route are imagined.",
-      );
       return {
         snapshot: () => ({
           phase,
@@ -289,9 +286,6 @@ export function buildNephihah(scene: T.Scene): WorldData {
             player.y > 5.3
           ) {
             phase = "return";
-            hooks.toast(
-              "The army sleeps by the eastern entrance. Hop down and return to your men in the plain.",
-            );
           }
           if (
             phase === "return" &&
@@ -304,9 +298,6 @@ export function buildNephihah(scene: T.Scene): WorldData {
               s.trail.push({ ...player });
             });
             lastTrail = { ...player };
-            hooks.toast(
-              "Your men have cords and ladders. Lead them to the western wall; use {action} nearby to place the crossing.",
-            );
           }
           const nearWall =
             player.x >= -38 &&
@@ -316,9 +307,6 @@ export function buildNephihah(scene: T.Scene): WorldData {
           if (phase === "deploy" && nearWall && input.interact) {
             makeLadders(player.z);
             phase = "cross";
-            hooks.toast(
-              "Lead your men up the wooden ladder and down into the city. Keep walking; they follow your route.",
-            );
           }
           animationTime += dt;
           const pose = animationTime >= 0.1;
@@ -398,9 +386,6 @@ export function buildNephihah(scene: T.Scene): WorldData {
                 o.intensity = 2.4;
               }
             });
-            hooks.toast(
-              "Morning! The defenders are fleeing. Circle behind the gold-marked soldiers and drive them through the eastern gate.",
-            );
           }
           if (phase === "drive" || phase === "done") {
             defenders.forEach((s, i) => {
@@ -436,9 +421,6 @@ export function buildNephihah(scene: T.Scene): WorldData {
               );
               if (!s.escaped && s.state.x > 28 && Math.abs(s.state.z) < 5.2) {
                 s.escaped = true;
-                hooks.toast(
-                  `Through the pass · ${defenders.filter((s) => s.escaped).length}/${defenders.length}`,
-                );
               }
               if (pose) animate(0.1, s.rig, { ...s.state, runSpeed: speed });
               s.rig.group.position.set(s.state.x, s.state.y, s.state.z);
@@ -468,11 +450,7 @@ export function buildNephihah(scene: T.Scene): WorldData {
             prompt:
               phase === "deploy" && nearWall
                 ? "{action} · Place cords and wooden ladders"
-                : phase === "scout"
-                  ? "{jump} · Hop between the projecting stones"
-                  : phase === "drive"
-                    ? "Circle behind stragglers; your approach steers them toward the open gate"
-                    : "",
+                : "",
           };
         },
         dispose() {
